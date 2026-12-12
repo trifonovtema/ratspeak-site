@@ -273,15 +273,16 @@ machine you deploy from; `make deploy-syntax` checks the playbook.
 What the Flash page does, mapped to the firmware fork's tools
 (`ratspeak/tools/flash.sh` in rnode-urns):
 
-| Step               | Update firmware                                                                                | Fresh install                                        |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Download and check | every image against its SHA-256; the app's embedded hash                                       | same                                                 |
-| Connect            | esptool-js resets the ESP32-S3 into its ROM bootloader (`default_reset`); refuses another chip | same                                                 |
-| Erase              | –                                                                                              | `erase_flash` (EEPROM, settings, pairings, identity) |
-| Write              | bootloader 0x0, partitions 0x8000, boot_app0 0xe000, app 0x10000, compressed, MD5-verified     | same                                                 |
-| Restart            | hard reset; waits for the board to come back on USB (it may ask to pick the port again)        | same                                                 |
-| Device info        | read with KISS `ROM_READ`; written only if missing                                             | written (erase removed it)                           |
-| Firmware hash      | `CMD_FW_HASH`, restart, read back the stored and running hashes                                | same                                                 |
+| Step               | Update firmware                                                                                | Fresh install                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Download and check | every image against its SHA-256; the app's embedded hash                                       | same                                                                                  |
+| Connect            | esptool-js resets the ESP32-S3 into its ROM bootloader (`default_reset`); refuses another chip | same                                                                                  |
+| Erase              | –                                                                                              | `erase_flash` (EEPROM, settings, pairings, identity)                                  |
+| Write              | bootloader 0x0, partitions 0x8000, boot_app0 0xe000, app 0x10000, compressed, MD5-verified     | same                                                                                  |
+| Restart            | hard reset; waits for the board to come back on USB (it may ask to pick the port again)        | same                                                                                  |
+| Device info        | read with KISS `ROM_READ`; written only if missing                                             | written (erase removed it)                                                            |
+| Firmware hash      | `CMD_FW_HASH`, restart, read back the stored and running hashes                                | same                                                                                  |
+| Radio              | – (the board keeps its saved settings)                                                         | standard settings; `RADIO_STATE` must report on; `CONF_SAVE`, reset (`make rs-radio`) |
 
 "Update" writes all four images, as `make rs-flash` does (not only the
 app): boot_app0 sets the board to boot app0, and the NVS with settings and

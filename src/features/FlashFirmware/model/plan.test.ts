@@ -61,6 +61,7 @@ describe("buildFlashPlan", () => {
       "restart",
       "deviceInfo",
       "firmwareHash",
+      "radio",
     ]);
   });
 });

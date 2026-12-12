@@ -5,11 +5,13 @@ import {
   type FirmwareRelease,
 } from "@/entities/Release";
 import {
+  applyRadioSettings,
   BoardError,
   BoardSession,
   buildDeviceInfoWrites,
   randomSerial,
   readDeviceInfo,
+  STANDARD_RADIO,
   storeFirmwareHash,
   writeEeprom,
 } from "@/entities/RnodeBoard";
@@ -45,7 +47,8 @@ export interface RunFlashOptions {
  * The whole flash, as the fork's ratspeak/tools/flash.sh does it:
  * download and verify the images, write them with esptool (erasing first
  * for a fresh install), wait for the new firmware to answer, write the
- * device info if the board has none, store the firmware hash and restart.
+ * device info if the board has none, store the firmware hash and restart;
+ * after a fresh install also save the standard radio settings.
  * Never throws: the outcome or the failure arrives as an event.
  */
 export const runFlash = async ({
@@ -132,6 +135,19 @@ export const runFlash = async ({
       requireRunning: true,
     });
     log(`firmware hash stored: ${firmware.appHash.slice(0, 8)}...`);
+
+    if (plan.steps.includes("radio")) {
+      enter("radio");
+      const radio = await applyRadioSettings(
+        session.link,
+        STANDARD_RADIO,
+        linkOptions,
+      );
+      if (radio !== "saved") {
+        throw new FlashError("radioOff", "RADIO_STATE stayed off");
+      }
+      log("standard radio settings saved, board restarting");
+    }
     emit({ type: "finished", outcome: { chip, deviceInfo } });
   } catch (error) {
     emit({ type: "failed", failure: classifyFlashError(error, step) });

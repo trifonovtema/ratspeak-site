@@ -49,10 +49,14 @@ test("fresh install asks first, erases, and gives the board device info", async 
   await expect(page.getByTestId("flash-done")).toContainText(
     "delete the old pairing",
   );
+  await expect(page.getByTestId("flash-done")).toContainText(
+    "standard radio settings",
+  );
   expect(await boardState(page)).toMatchObject({
     hwReady: true,
     deviceInfoValid: true,
     erased: 1,
+    savedRadio: { frequency: 868825000, txPower: 14 },
   });
 });
 

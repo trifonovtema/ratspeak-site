@@ -18,6 +18,7 @@ export type FlashErrorCode =
   | "deviceInfoWriteFailed"
   | "firmwareMismatch"
   | "hashNotKept"
+  | "radioOff"
   | "unknown";
 
 export interface FlashFailure {

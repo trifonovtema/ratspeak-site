@@ -130,6 +130,7 @@ export const en = {
       restart: "Wait for the board to start",
       deviceInfo: "Check the device info",
       firmwareHash: "Store the firmware hash and restart",
+      radio: "Save the standard radio settings",
       status: {
         pending: "waiting",
         active: "in progress",
@@ -149,6 +150,8 @@ export const en = {
       deviceInfoWritten:
         "The board had no device info, so it got a new one (without rnodeconf's signature; the board works the same).",
       next: "Now pair it in the Ratspeak app: add an RNode interface, pick the board (named “RNode XXXX”) and type the six-digit code the board shows.",
+      radioSaved:
+        "The standard radio settings (868.825 MHz, 125 kHz, SF7, CR 4/7, 14 dBm) are saved on the board, and its radio started.",
       freshNext:
         "After a fresh install, delete the old pairing for this board on your phone or Mac before pairing again.",
     },
@@ -181,6 +184,8 @@ export const en = {
         "The device info could not be written. Unplug the board, plug it in again and do a fresh install.",
       firmwareMismatch:
         "After writing, the board reports running different firmware. Try a fresh install.",
+      radioOff:
+        "The firmware is installed, but the radio did not start, so the radio settings were not saved. Unplug the board, plug it in again and use “Apply standard settings” below.",
       hashNotKept:
         "The board did not keep the firmware hash. Disconnect any app from it and use “Store firmware hash” below.",
       unknown: "Something unexpected went wrong.",

@@ -17,6 +17,9 @@ export const FlashResult = ({ state }: { state: FlashState }) => {
             <p>{t("flash.done.deviceInfoWritten")}</p>
           )}
           <p>{t("flash.done.next")}</p>
+          {state.plan?.steps.includes("radio") && (
+            <p>{t("flash.done.radioSaved")}</p>
+          )}
           {state.plan?.mode === "fresh" && <p>{t("flash.done.freshNext")}</p>}
         </AlertDescription>
       </Alert>

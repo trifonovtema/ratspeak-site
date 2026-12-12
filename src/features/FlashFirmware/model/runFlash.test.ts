@@ -112,6 +112,26 @@ describe("runFlash", () => {
     expect(state.outcome?.deviceInfo).toBe("written");
     expect(board.deviceInfoValid).toBe(true);
     expect(board.hwReady).toBe(true);
+    expect(board.savedRadio).toEqual({
+      frequency: 868825000,
+      bandwidth: 125000,
+      spreadingFactor: 7,
+      codingRate: 7,
+      txPower: 14,
+    });
+  });
+
+  it("leaves the saved radio settings alone on an update", async () => {
+    const { board, state } = await flash("update");
+    expect(state.steps.radio).toBeUndefined();
+    expect(board.savedRadio).toBeNull();
+  });
+
+  it("says so when the radio does not start after a fresh install", async () => {
+    const { board, state } = await flash("fresh", { radioFails: true });
+    expect(state.failure?.code).toBe("radioOff");
+    expect(board.savedRadio).toBeNull();
+    expect(board.hwReady).toBe(true);
   });
 
   it("gives a board without device info one during an update", async () => {

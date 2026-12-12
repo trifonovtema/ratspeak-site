@@ -9,7 +9,10 @@ import type { FirmwareFile, FirmwareRelease } from "@/entities/Release";
  *
  * "fresh" is `make rs-bootstrap`: erase the whole flash first. Settings,
  * pairings, the node's identity and messages, and the device info are gone;
- * the device info is written again (without rnodeconf's signature).
+ * the device info is written again (without rnodeconf's signature). Then
+ * the standard radio settings are applied, the radio is checked to start,
+ * and they are saved (`make rs-radio`): a fresh board is ready for the
+ * network. An update keeps whatever radio settings the board has saved.
  */
 export type FlashMode = "update" | "fresh";
 
@@ -20,7 +23,8 @@ export type FlashStepId =
   | "write"
   | "restart"
   | "deviceInfo"
-  | "firmwareHash";
+  | "firmwareHash"
+  | "radio";
 
 export interface FlashPlan {
   mode: FlashMode;
@@ -43,6 +47,7 @@ export const buildFlashPlan = (
     "restart",
     "deviceInfo",
     "firmwareHash",
+    ...(eraseAll ? (["radio"] as const) : []),
   ];
   return {
     mode,
