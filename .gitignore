@@ -31,3 +31,4 @@ release/out
 
 # Local checkout of the orphan firmware branch (scripts/release.sh)
 release/firmware-worktree
+release/*.tar

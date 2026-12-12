@@ -1,0 +1,55 @@
+---
+# The image is built locally (make docker-save) and loaded on the server: no
+# registry needed. Its compose project is "ratspeak-site", apart from
+# tema-slalom's, and it listens on 127.0.0.1 only.
+
+- name: Look for the image archive
+  ansible.builtin.stat:
+    path: "{{ ratspeak_site_image_archive }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: ratspeak_site_local_image
+
+- name: Require the image archive
+  ansible.builtin.assert:
+    that: ratspeak_site_local_image.stat.exists
+    fail_msg: "No {{ ratspeak_site_image_archive }}: run make docker-save first."
+    quiet: true
+
+- name: Create the container directory
+  ansible.builtin.file:
+    path: "{{ ratspeak_site_container_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy the image
+  ansible.builtin.copy:
+    src: "{{ ratspeak_site_image_archive }}"
+    dest: "{{ ratspeak_site_container_dir }}/image.tar"
+    owner: root
+    group: root
+    mode: "0644"
+  register: ratspeak_site_image_copy
+
+- name: Load the image
+  ansible.builtin.command: docker load -i {{ ratspeak_site_container_dir }}/image.tar
+  when: ratspeak_site_image_copy.changed
+  changed_when: true
+
+- name: Write the compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ ratspeak_site_container_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Start the container
+  ansible.builtin.command: >-
+    docker compose -p ratspeak-site -f {{ ratspeak_site_container_dir }}/compose.yml
+    up -d --remove-orphans
+  register: ratspeak_site_compose
+  changed_when: ratspeak_site_compose.stderr is search("Creat|Recreat|Start")

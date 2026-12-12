@@ -1,0 +1,9 @@
+---
+# make deploy (or deploy-check for a dry run with diffs).
+# Tags: site (files or container), nginx, cert.
+- name: Deploy the Ratspeak LoRa site next to tema-slalom
+  hosts: prod
+  become: true
+  gather_facts: false
+  roles:
+    - ratspeak_site

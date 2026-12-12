@@ -1,0 +1,36 @@
+---
+# Deploys the Ratspeak LoRa site next to tema-slalom on the same host.
+# It owns exactly: its nginx site file and link (ratspeak_site_nginx_name),
+# its certificate (ratspeak_site_domain), ratspeak_site_root (static mode)
+# and ratspeak_site_container_dir + the "ratspeak-site" compose project
+# (container mode). It never edits tema-slalom's nginx files, certificate,
+# containers or compose project, and reloads nginx only after `nginx -t`.
+
+- name: Check the server and the settings
+  ansible.builtin.import_tasks: preflight.yml
+  tags: [always]
+
+- name: Deploy the static files
+  ansible.builtin.import_tasks: static.yml
+  when: ratspeak_site_mode == "static"
+  tags: [site]
+
+- name: Deploy the container
+  ansible.builtin.import_tasks: container.yml
+  when: ratspeak_site_mode == "container"
+  tags: [site]
+
+- name: Configure nginx for the site
+  ansible.builtin.include_tasks:
+    file: nginx.yml
+    apply:
+      tags: [nginx, cert]
+  tags: [nginx, cert]
+
+- name: Get the certificate
+  ansible.builtin.include_tasks:
+    file: cert.yml
+    apply:
+      tags: [cert]
+  when: ratspeak_site_obtain_cert | bool
+  tags: [cert]

@@ -1,0 +1,87 @@
+# {{ ansible_managed }}
+# Ratspeak LoRa site ({{ ratspeak_site_mode }} mode) on {{ ratspeak_site_domain }}.
+# Written by ratspeak-site/infra/ansible; tema-slalom's sites are separate.
+#
+# IPv4 only and `listen 443 ssl http2` (not `http2 on;`), as tema-slalom's
+# site: nginx 1.24 on Ubuntu 24.04 has no `http2` directive.
+{% macro security_headers() %}
+        add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {{ ratspeak_site_firmware_origin }}; manifest-src 'self'" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        # serial=(self): Web Serial, which the flasher needs.
+        add_header Permissions-Policy "serial=(self), usb=(), bluetooth=(), camera=(), microphone=(), geolocation=(), payment=()" always;
+{% if ratspeak_site_https %}
+        add_header Strict-Transport-Security "max-age=31536000" always;
+{% endif %}
+{% endmacro %}
+{% macro site_locations() %}
+{% if ratspeak_site_mode == "static" %}
+    root {{ ratspeak_site_root }}/current;
+    index index.html;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/javascript image/svg+xml;
+    gzip_min_length 256;
+
+    # add_header in a location drops the server's, so each location
+    # repeats the whole set.
+
+    # Hashed names: content never changes; a missing one is a 404, not
+    # index.html (a script served as text/html is refused under nosniff).
+    location /assets/ {
+{{ security_headers() }}
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # index.html and the rest: checked on every visit, SPA fallback.
+    location / {
+{{ security_headers() }}
+        add_header Cache-Control "no-cache" always;
+        try_files $uri $uri/ /index.html;
+    }
+{% else %}
+    # The container sets the security and cache headers itself.
+    location / {
+{% if ratspeak_site_https %}
+        add_header Strict-Transport-Security "max-age=31536000" always;
+{% endif %}
+        proxy_pass http://127.0.0.1:{{ ratspeak_site_container_port }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+{% endif %}
+{% endmacro %}
+server {
+    listen 80;
+    server_name {{ ratspeak_site_domain }};
+
+    location /.well-known/acme-challenge/ {
+        root {{ ratspeak_site_acme_webroot }};
+    }
+
+{% if ratspeak_site_https %}
+    location / {
+        return 301 https://$host$request_uri;
+    }
+{% else %}
+    # Until the certificate exists the site is served over HTTP (the
+    # flasher needs HTTPS: browsers allow Web Serial only on secure pages).
+{{ site_locations() }}
+{% endif %}
+}
+{% if ratspeak_site_https %}
+
+server {
+    listen 443 ssl http2;
+    server_name {{ ratspeak_site_domain }};
+
+    ssl_certificate /etc/letsencrypt/live/{{ ratspeak_site_domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ ratspeak_site_domain }}/privkey.pem;
+
+{{ site_locations() }}
+}
+{% endif %}

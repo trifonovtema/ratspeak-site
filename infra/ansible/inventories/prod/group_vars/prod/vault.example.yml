@@ -1,0 +1,8 @@
+---
+# Copy to vault.yml, fill in, then encrypt it before committing:
+#   cp vault.example.yml vault.yml
+#   ansible-vault encrypt vault.yml
+# (make deploy asks for the vault password.)
+vault_ansible_host: CHANGE_ME # IP or ssh alias of the tema-slalom server
+vault_ansible_user: CHANGE_ME # the deploy user (sudo), as for tema-slalom
+vault_ratspeak_site_ssl_email: CHANGE_ME@example.org # Let's Encrypt expiry notices

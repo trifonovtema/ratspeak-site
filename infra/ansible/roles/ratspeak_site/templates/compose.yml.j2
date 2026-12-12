@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+# Compose project "ratspeak-site" (docker compose -p ratspeak-site),
+# separate from tema-slalom's. Reachable only from the host's nginx.
+services:
+  site:
+    image: {{ ratspeak_site_image }}
+    container_name: ratspeak-site
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:{{ ratspeak_site_container_port }}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+    security_opt:
+      - no-new-privileges:true

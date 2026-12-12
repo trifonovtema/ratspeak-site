@@ -1,0 +1,35 @@
+---
+# Public name of the site; its own Let's Encrypt certificate is issued for it.
+ratspeak_site_domain: rns.trifonovtema.ru
+# Let's Encrypt account e-mail (set it from the vault).
+ratspeak_site_ssl_email: ""
+# Get the certificate when it is missing (certbot --webroot).
+ratspeak_site_obtain_cert: true
+
+# static: the built dist/ is copied to <root>/releases/<id>/ and <root>/current
+#         points at it; host nginx serves it directly. Fewer moving parts.
+# container: the image from `make docker-save` runs on 127.0.0.1:<port> and
+#         host nginx proxies to it.
+ratspeak_site_mode: static
+
+# The site's own nginx file. sites-enabled/* is read in name order and the
+# first server on a port answers unknown host names: "zz-" keeps that
+# tema-slalom's, as it is today.
+ratspeak_site_nginx_name: zz-ratspeak-site
+
+# Shared with tema-slalom's nginx role: certbot's webroot (it already exists).
+ratspeak_site_acme_webroot: /var/www/letsencrypt
+
+# Static mode
+ratspeak_site_root: /var/www/ratspeak-site
+ratspeak_site_dist: "{{ playbook_dir }}/../../../dist"
+ratspeak_site_keep_releases: 3
+
+# Container mode
+ratspeak_site_container_port: 8081
+ratspeak_site_container_dir: /opt/ratspeak-site
+ratspeak_site_image: ratspeak-site:local
+ratspeak_site_image_archive: "{{ playbook_dir }}/../../../release/ratspeak-site-image.tar"
+
+# Where the flasher fetches the firmware from (CSP connect-src).
+ratspeak_site_firmware_origin: https://raw.githubusercontent.com

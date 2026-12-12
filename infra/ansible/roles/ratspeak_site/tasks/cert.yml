@@ -1,0 +1,22 @@
+---
+# Its own certificate, through the webroot tema-slalom's nginx role set up
+# (/var/www/letsencrypt). --deploy-hook is stored with this certificate's
+# renewal settings: renewals reload nginx even without tema-slalom's hook.
+
+- name: Get the Let's Encrypt certificate
+  ansible.builtin.command: >-
+    certbot certonly --webroot
+    -w {{ ratspeak_site_acme_webroot }}
+    -d {{ ratspeak_site_domain }}
+    --cert-name {{ ratspeak_site_domain }}
+    --agree-tos
+    --email {{ ratspeak_site_ssl_email }}
+    --non-interactive
+    --deploy-hook "systemctl reload nginx"
+  args:
+    creates: "/etc/letsencrypt/live/{{ ratspeak_site_domain }}/fullchain.pem"
+  register: ratspeak_site_certbot
+
+- name: Switch the site to HTTPS
+  ansible.builtin.include_tasks: nginx.yml
+  when: ratspeak_site_certbot.changed

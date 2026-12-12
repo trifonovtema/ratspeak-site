@@ -1,0 +1,85 @@
+---
+# Each build goes to its own directory and `current` is switched to it in
+# one step, so visitors never get a half-copied site; the last few builds
+# stay for a quick roll back (ln -sfn releases/<id> current).
+
+- name: Look for the local build
+  ansible.builtin.stat:
+    path: "{{ ratspeak_site_dist }}/index.html"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: ratspeak_site_local_build
+
+- name: Require a local build
+  ansible.builtin.assert:
+    that: ratspeak_site_local_build.stat.exists
+    fail_msg: "No build in {{ ratspeak_site_dist }}: run make build first."
+    quiet: true
+
+- name: Name the build after its content
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - |
+        import hashlib, os, sys
+        root = sys.argv[1]
+        digest = hashlib.sha256()
+        for folder, _, files in sorted(os.walk(root)):
+            for name in sorted(files):
+                path = os.path.join(folder, name)
+                digest.update(os.path.relpath(path, root).encode() + b"\0")
+                digest.update(hashlib.sha256(open(path, "rb").read()).digest())
+        print(digest.hexdigest()[:12])
+      - "{{ ratspeak_site_dist }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+  check_mode: false
+  register: ratspeak_site_build_id
+
+- name: Create the site directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ ratspeak_site_root }}"
+    - "{{ ratspeak_site_root }}/releases"
+
+- name: Copy the build
+  ansible.builtin.copy:
+    src: "{{ ratspeak_site_dist }}/"
+    dest: "{{ ratspeak_site_root }}/releases/{{ ratspeak_site_build_id.stdout }}/"
+    owner: root
+    group: root
+    mode: u=rwX,go=rX
+    directory_mode: "0755"
+
+- name: Point current at the build
+  ansible.builtin.file:
+    src: "releases/{{ ratspeak_site_build_id.stdout }}"
+    dest: "{{ ratspeak_site_root }}/current"
+    state: link
+    force: true
+
+- name: List the builds on the server
+  ansible.builtin.find:
+    paths: "{{ ratspeak_site_root }}/releases"
+    file_type: directory
+  register: ratspeak_site_builds
+
+- name: Remove builds beyond the newest ones kept
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ (ratspeak_site_builds.files | sort(attribute='mtime', reverse=true)
+        | rejectattr('path', 'search', '/' ~ ratspeak_site_build_id.stdout ~ '$')
+        | list)[(ratspeak_site_keep_releases | int - 1):] }}
+  loop_control:
+    label: "{{ item.path | basename }}"

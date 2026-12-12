@@ -1,0 +1,8 @@
+---
+# Settings for the production server. Defaults and what each one means:
+# roles/ratspeak_site/defaults/main.yml.
+ratspeak_site_domain: rns.trifonovtema.ru
+# static (recommended): host nginx serves the files from ratspeak_site_root.
+# container: the Docker image on 127.0.0.1:ratspeak_site_container_port.
+ratspeak_site_mode: static
+ratspeak_site_ssl_email: "{{ vault_ratspeak_site_ssl_email }}"

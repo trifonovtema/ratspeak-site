@@ -1,0 +1,66 @@
+---
+# The site file is rendered HTTP-only until the certificate exists, then
+# with HTTPS. A change that fails `nginx -t` is rolled back, so tema-slalom
+# keeps running on the old configuration.
+
+- name: Look for the certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ ratspeak_site_domain }}/fullchain.pem"
+  register: ratspeak_site_cert
+
+- name: Write and check the nginx site
+  block:
+    - name: Write the nginx site file
+      ansible.builtin.template:
+        src: site.conf.j2
+        dest: "/etc/nginx/sites-available/{{ ratspeak_site_nginx_name }}"
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+      vars:
+        ratspeak_site_https: "{{ ratspeak_site_cert.stat.exists }}"
+      register: ratspeak_site_conf
+      notify: Reload nginx
+
+    - name: Enable the nginx site
+      ansible.builtin.file:
+        src: "/etc/nginx/sites-available/{{ ratspeak_site_nginx_name }}"
+        dest: "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
+        state: link
+      register: ratspeak_site_link
+      notify: Reload nginx
+
+    - name: Test the nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      when: ratspeak_site_conf.changed or ratspeak_site_link.changed
+
+  rescue:
+    - name: Put the previous site file back
+      ansible.builtin.copy:
+        src: "{{ ratspeak_site_conf.backup_file }}"
+        dest: "/etc/nginx/sites-available/{{ ratspeak_site_nginx_name }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      when: ratspeak_site_conf.backup_file is defined
+
+    - name: Remove the new site (there was none before)
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
+        - "/etc/nginx/sites-available/{{ ratspeak_site_nginx_name }}"
+      when: ratspeak_site_conf.backup_file is not defined
+
+    - name: Stop here
+      ansible.builtin.fail:
+        msg: >-
+          nginx -t rejected the new site configuration; it was rolled back and
+          nginx was not reloaded. See the output of "Test the nginx configuration".
+
+- name: Reload nginx now if the site changed
+  ansible.builtin.meta: flush_handlers

@@ -1,0 +1,73 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - ratspeak_site_mode in ["static", "container"]
+      - ratspeak_site_domain | length > 0
+      - ratspeak_site_nginx_name | length > 0
+      - not (ratspeak_site_obtain_cert | bool) or (ratspeak_site_ssl_email | length > 0 and "CHANGE_ME" not in ratspeak_site_ssl_email)
+      - ratspeak_site_container_port | int > 0
+    fail_msg: >-
+      ratspeak_site_mode must be static or container, and the domain, nginx
+      name and Let's Encrypt e-mail (vault_ratspeak_site_ssl_email) must be set.
+    quiet: true
+
+- name: Check that nginx is installed (tema-slalom's nginx role installs it)
+  ansible.builtin.command: nginx -v
+  changed_when: false
+  check_mode: false
+
+- name: Check that certbot is installed (tema-slalom's nginx role installs it)
+  ansible.builtin.command: certbot --version
+  changed_when: false
+  check_mode: false
+  when: ratspeak_site_obtain_cert | bool
+
+- name: Look for the shared ACME webroot
+  ansible.builtin.stat:
+    path: "{{ ratspeak_site_acme_webroot }}"
+  register: ratspeak_site_webroot
+
+- name: Check the shared ACME webroot
+  ansible.builtin.assert:
+    that: ratspeak_site_webroot.stat.isdir | default(false)
+    fail_msg: "{{ ratspeak_site_acme_webroot }} is missing: run tema-slalom's nginx playbook first."
+    quiet: true
+
+- name: Find other nginx sites that already answer for the domain
+  ansible.builtin.shell: >-
+    set -o pipefail;
+    grep -lE 'server_name[^;]*[[:space:]]{{ ratspeak_site_domain | regex_escape }}[[:space:];]'
+    /etc/nginx/sites-enabled/* 2>/dev/null
+    | grep -v '/{{ ratspeak_site_nginx_name }}$' || true
+  args:
+    executable: /bin/bash
+  register: ratspeak_site_domain_claims
+  changed_when: false
+  check_mode: false
+
+- name: Refuse to take over a domain another site serves
+  ansible.builtin.assert:
+    that: ratspeak_site_domain_claims.stdout | length == 0
+    fail_msg: "{{ ratspeak_site_domain }} is already served by {{ ratspeak_site_domain_claims.stdout_lines | join(', ') }}"
+    quiet: true
+
+- name: Find containers publishing the container port
+  ansible.builtin.command: >-
+    docker ps --filter publish={{ ratspeak_site_container_port }}
+    --format {% raw %}'{{.Names}}'{% endraw %}
+  register: ratspeak_site_port_users
+  changed_when: false
+  check_mode: false
+  when: ratspeak_site_mode == "container"
+
+- name: Refuse a port another container uses
+  ansible.builtin.assert:
+    that: >-
+      ratspeak_site_port_users.stdout_lines
+      | reject("match", "^ratspeak-site") | list | length == 0
+    fail_msg: >-
+      Port {{ ratspeak_site_container_port }} is taken by
+      {{ ratspeak_site_port_users.stdout_lines | join(', ') }}: set ratspeak_site_container_port.
+    quiet: true
+  when: ratspeak_site_mode == "container"

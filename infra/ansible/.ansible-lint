@@ -1,0 +1,5 @@
+---
+# ansible-lint is not part of the repo's toolchain; this keeps a local run
+# (pipx run ansible-lint) quiet about the vault file nobody has yet.
+exclude_paths:
+  - inventories/prod/group_vars/prod/vault.yml
