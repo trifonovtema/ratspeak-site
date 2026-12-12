@@ -1,0 +1,149 @@
+import { bytesEqual } from "@/shared/lib/bytes.ts";
+import {
+  reopenPort,
+  type SerialApi,
+  type SerialLink,
+  type SerialPortLike,
+} from "@/shared/lib/serial";
+import { sleep } from "@/shared/lib/sleep.ts";
+
+import {
+  detectBoard,
+  readRunningFirmwareHash,
+  readStoredFirmwareHash,
+  resetBoard,
+  sendFirmwareHash,
+} from "./boardLink.ts";
+
+export type BoardErrorCode =
+  /** The port did not come back and the user picked none. */
+  | "port-lost"
+  /** The port is open but the firmware never answered DETECT. */
+  | "board-silent"
+  /** The board runs other firmware than the one just written. */
+  | "firmware-mismatch"
+  /** The stored hash read back differs from the one sent. */
+  | "hash-not-kept";
+
+export class BoardError extends Error {
+  readonly code: BoardErrorCode;
+  constructor(code: BoardErrorCode, message: string = code) {
+    super(message);
+    this.name = "BoardError";
+    this.code = code;
+  }
+}
+
+export interface BoardSessionOptions {
+  serial: SerialApi | null;
+  port: SerialPortLike;
+  timeScale: number;
+  /**
+   * Called when the board's port does not come back on its own after a
+   * restart: resolves with a port the user picked again, or null.
+   */
+  askForPort: () => Promise<SerialPortLike | null>;
+}
+
+/**
+ * A conversation with one board over USB that survives its restarts: the
+ * ESP32-S3 drops off USB when it restarts, and the port has to be found
+ * again (rnode_kiss.py's open_port(), waiting for the device to return).
+ */
+export class BoardSession {
+  private current: SerialLink | null = null;
+  private port: SerialPortLike;
+  private readonly options: BoardSessionOptions;
+
+  constructor(options: BoardSessionOptions) {
+    this.options = options;
+    this.port = options.port;
+  }
+
+  get timeScale() {
+    return this.options.timeScale;
+  }
+
+  get link(): SerialLink {
+    if (!this.current) throw new BoardError("port-lost", "not connected");
+    return this.current;
+  }
+
+  private scaled(ms: number) {
+    return Math.max(1, Math.round(ms * this.options.timeScale));
+  }
+
+  /** Opens the port (waiting up to 30 s for it) and waits for DETECT. */
+  async connect(): Promise<SerialLink> {
+    await this.close();
+    let link = await reopenPort(this.options.serial, this.port, {
+      timeoutMs: this.scaled(30_000),
+      intervalMs: this.scaled(500),
+    });
+    if (!link) {
+      const picked = await this.options.askForPort();
+      if (!picked) throw new BoardError("port-lost");
+      this.port = picked;
+      link = await reopenPort(this.options.serial, picked, {
+        timeoutMs: this.scaled(5_000),
+        intervalMs: this.scaled(500),
+      });
+      if (!link) throw new BoardError("port-lost");
+    }
+    this.current = link;
+    this.port = link.port;
+    const detected = await detectBoard(link, {
+      timeScale: this.options.timeScale,
+    });
+    if (!detected) throw new BoardError("board-silent");
+    return link;
+  }
+
+  /** Soft-restarts the board and connects again once it answers. */
+  async restart(): Promise<SerialLink> {
+    if (this.current && !this.current.lost) {
+      await resetBoard(this.current);
+      await sleep(this.scaled(1500));
+    }
+    return this.connect();
+  }
+
+  async close() {
+    const link = this.current;
+    this.current = null;
+    await link?.close();
+  }
+}
+
+export interface StoreHashResult {
+  /** False when the board reported running other firmware (it stays hw=0). */
+  runningMatches: boolean | null;
+}
+
+/**
+ * rnode_kiss.py store_hash(), then a restart so the board boots with the
+ * checks passing. With `requireRunning`, refuses to store a hash for
+ * firmware the board does not run (right after flashing that means the
+ * write did not take).
+ */
+export const storeFirmwareHash = async (
+  session: BoardSession,
+  digest: Uint8Array,
+  { requireRunning = false }: { requireRunning?: boolean } = {},
+): Promise<StoreHashResult> => {
+  const options = { timeScale: session.timeScale };
+  const running = await readRunningFirmwareHash(session.link, options);
+  const runningMatches = running ? bytesEqual(running, digest) : null;
+  if (requireRunning && runningMatches === false) {
+    throw new BoardError("firmware-mismatch");
+  }
+  await sendFirmwareHash(session.link, digest);
+  // A board whose check failed restarts by itself right after storing it.
+  await sleep(Math.max(1, Math.round(2000 * session.timeScale)));
+  const link = await session.restart();
+  const stored = await readStoredFirmwareHash(link, options);
+  if (!stored || !bytesEqual(stored, digest)) {
+    throw new BoardError("hash-not-kept");
+  }
+  return { runningMatches };
+};

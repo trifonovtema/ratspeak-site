@@ -1,0 +1,28 @@
+/*
+ * RNode KISS commands the site uses (RNode_Firmware/Framing.h), with the
+ * same values as the firmware fork's ratspeak/tools/rnode_kiss.py.
+ */
+export const CMD_FREQUENCY = 0x01;
+export const CMD_BANDWIDTH = 0x02;
+export const CMD_TXPOWER = 0x03;
+export const CMD_SF = 0x04;
+export const CMD_CR = 0x05;
+export const CMD_RADIO_STATE = 0x06;
+export const CMD_DETECT = 0x08;
+export const CMD_ROM_READ = 0x51;
+export const CMD_ROM_WRITE = 0x52;
+export const CMD_CONF_SAVE = 0x53;
+export const CMD_RESET = 0x55;
+export const CMD_FW_HASH = 0x58;
+export const CMD_HASHES = 0x60;
+export const CMD_ERROR = 0x90;
+
+export const DETECT_REQ = 0x73;
+export const DETECT_RESP = 0x46;
+export const RESET_BYTE = 0xf8;
+export const RADIO_ON = 0x01;
+export const ERROR_EEPROM_LOCKED = 0x03;
+
+/** CMD_HASHES selectors. */
+export const HASH_TARGET = 0x01;
+export const HASH_RUNNING = 0x02;
