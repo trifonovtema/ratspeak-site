@@ -30,9 +30,9 @@ export const AppHeader = () => {
         </div>
         <nav
           aria-label={t("app.nav.label")}
-          className="-mx-2 w-full overflow-x-auto sm:mx-0 sm:w-auto"
+          className="-mx-2 w-full sm:mx-0 sm:w-auto"
         >
-          <ul className="flex gap-1">
+          <ul className="flex flex-wrap gap-x-1">
             {NAV.map(([route, label]) => (
               <li key={route}>
                 <NavLink
