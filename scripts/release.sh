@@ -1,0 +1,290 @@
+#!/usr/bin/env bash
+# Stages a release: the firmware goes onto the local `firmware` branch, the
+# apps and the firmware source become GitHub Release assets. Nothing leaves
+# this computer: the script prints the `gh release create` and `git push`
+# commands for you to check and run.
+#
+#   scripts/release.sh            (or: make release)
+#
+# Settings (environment):
+#   GITHUB_REPO      owner/name of the public site repo   (trifonovtema/ratspeak-site)
+#   TAG              release tag                           (v<today>, e.g. v2026.12.13)
+#   RATSPEAK_ROOT    folder holding rnode-urns, Ratspeak and dist   (..)
+#   FIRMWARE_DIR     the firmware fork                     ($RATSPEAK_ROOT/rnode-urns)
+#   FIRMWARE_ENV     PlatformIO env                        (heltec32v4pa_urns)
+#   FIRMWARE_COMMIT  commit the binaries were built from   (HEAD, checked)
+#   APP_DIR          the Ratspeak fork                     ($RATSPEAK_ROOT/Ratspeak)
+#   APK              Android package   ($RATSPEAK_ROOT/dist/Tema-Ratspeak-<version>.apk,
+#                                       else the debug APK)
+#   MAC_APP          macOS app bundle  (release bundle, else the debug bundle)
+#   WORKTREE         checkout of the firmware branch       (release/firmware-worktree)
+#
+# Output:
+#   release/out/<tag>/firmware/   bootloader, partitions, boot_app0, firmware, manifest.json
+#   release/out/<tag>/assets/     APK, macOS zip, firmware source, Ratspeak license
+#   release/out/<tag>/notes.md    release notes
+#   release/out/LATEST            the tag (the dev server serves this release)
+#   firmware branch               commit 1 adds <tag>/, commit 2 points latest.json
+#                                 at commit 1 (raw.githubusercontent.com/<repo>/<sha>/...)
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+RATSPEAK_ROOT=${RATSPEAK_ROOT:-$(cd "$ROOT/.." && pwd)}
+GITHUB_REPO=${GITHUB_REPO:-trifonovtema/ratspeak-site}
+TAG=${TAG:-v$(date +%Y.%m.%d)}
+FIRMWARE_DIR=${FIRMWARE_DIR:-$RATSPEAK_ROOT/rnode-urns}
+FIRMWARE_ENV=${FIRMWARE_ENV:-heltec32v4pa_urns}
+APP_DIR=${APP_DIR:-$RATSPEAK_ROOT/Ratspeak}
+WORKTREE=${WORKTREE:-$ROOT/release/firmware-worktree}
+PIO_CORE=${PLATFORMIO_CORE_DIR:-$HOME/.platformio}
+BOOT_APP0=$PIO_CORE/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
+BUILD=$FIRMWARE_DIR/.pio_build/$FIRMWARE_ENV
+
+OUT=$ROOT/release/out/$TAG
+DOWNLOAD_BASE=https://github.com/$GITHUB_REPO/releases/download/$TAG
+RAW_BASE=https://raw.githubusercontent.com/$GITHUB_REPO
+
+die() { echo "release: $*" >&2; exit 1; }
+note() { echo "release: $*"; }
+sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
+size() { stat -f %z "$1" 2>/dev/null || stat -c %s "$1"; }
+
+[[ $TAG =~ ^v[0-9A-Za-z._-]+$ ]] || die "TAG must look like v2026.12.13 (got $TAG)"
+[[ $GITHUB_REPO =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "GITHUB_REPO must be owner/name"
+command -v python3 >/dev/null || die "python3 is needed to write the manifest"
+
+missing=() # bash 3.2 (macOS): read only behind a length check
+
+# --- Firmware -----------------------------------------------------------
+for f in "$BUILD/bootloader.bin" "$BUILD/partitions.bin" "$BUILD/firmware.bin" "$BOOT_APP0"; do
+  [[ -f $f ]] || die "missing $f: build the firmware first (make rs-build in $FIRMWARE_DIR)"
+done
+git -C "$FIRMWARE_DIR" rev-parse --git-dir >/dev/null 2>&1 || die "$FIRMWARE_DIR is not a git repo"
+
+# The binaries carry no commit id, so the commit is checked instead: the
+# GPL source offered must be the source these binaries came from.
+#   - no uncommitted changes to tracked files;
+#   - with FIRMWARE_COMMIT unset (HEAD): no commit after the build changed a
+#     build input (anything but docs, agent skills and the rs- helper tools).
+# Setting FIRMWARE_COMMIT yourself skips the second check: you vouch for it.
+if [[ -n $(git -C "$FIRMWARE_DIR" status --porcelain --untracked-files=no) ]]; then
+  die "$FIRMWARE_DIR has uncommitted changes: commit them and rebuild, so the source archive matches"
+fi
+if [[ -z ${FIRMWARE_COMMIT:-} ]]; then
+  FIRMWARE_COMMIT=$(git -C "$FIRMWARE_DIR" rev-parse HEAD)
+  built_at=$(date -r "$BUILD/firmware.bin" '+%Y-%m-%d %H:%M:%S')
+  built_on=$(git -C "$FIRMWARE_DIR" rev-list -1 --before="$built_at" HEAD || true)
+  [[ -n $built_on ]] || die "firmware.bin ($built_at) is older than every commit: rebuild it"
+  changed=$(git -C "$FIRMWARE_DIR" diff --name-only "$built_on" HEAD -- . \
+    ':(exclude)*.md' ':(exclude).claude/' ':(exclude)ratspeak/tools/' \
+    ':(exclude)Documentation/' ':(exclude)*.gitignore')
+  if [[ -n $changed ]]; then
+    echo "release: commits after the firmware build ($built_at) changed build inputs:" >&2
+    echo "$changed" | sed 's/^/  /' >&2
+    die "rebuild the firmware at HEAD (make rs-build in $FIRMWARE_DIR), or set FIRMWARE_COMMIT=<sha> to the commit you built"
+  fi
+fi
+FIRMWARE_COMMIT=$(git -C "$FIRMWARE_DIR" rev-parse --verify "$FIRMWARE_COMMIT^{commit}")
+SHORT=${FIRMWARE_COMMIT:0:12}
+
+# The SHA-256 the build appends to the app (as partition_hashes checks it).
+APP_HASH=$(python3 - "$BUILD/firmware.bin" <<'PY'
+import hashlib, sys
+data = open(sys.argv[1], "rb").read()
+print(data[-32:].hex() if hashlib.sha256(data[:-32]).digest() == data[-32:] else "")
+PY
+)
+[[ -n $APP_HASH ]] || die "$BUILD/firmware.bin carries no valid hash: rebuild it"
+
+config_at() { git -C "$FIRMWARE_DIR" show "$FIRMWARE_COMMIT:RNode_Firmware/Config.h"; }
+MAJ=$(config_at | awk '/define MAJ_VERS/ {print $3; exit}')
+MIN=$(config_at | awk '/define MIN_VERS/ {print $3; exit}')
+[[ -n $MAJ && -n $MIN ]] || die "no MAJ_VERS/MIN_VERS in RNode_Firmware/Config.h"
+FW_VERSION=$((MAJ)).$((MIN))
+
+rm -rf "$OUT"
+mkdir -p "$OUT/firmware" "$OUT/assets"
+cp "$BUILD/bootloader.bin" "$BUILD/partitions.bin" "$BUILD/firmware.bin" "$OUT/firmware/"
+cp "$BOOT_APP0" "$OUT/firmware/boot_app0.bin"
+
+SOURCE=rnode-urns-$SHORT-source.tar.gz
+git -C "$FIRMWARE_DIR" archive --format=tar.gz --prefix="rnode-urns-$SHORT/" \
+  -o "$OUT/assets/$SOURCE" "$FIRMWARE_COMMIT"
+note "firmware $FW_VERSION from rnode-urns $SHORT; source archive $SOURCE"
+
+# --- Apps ---------------------------------------------------------------
+APP_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' \
+  "$APP_DIR/src-tauri/tauri.conf.json" 2>/dev/null || echo "")
+[[ -n $APP_VERSION ]] || die "cannot read the app version from $APP_DIR/src-tauri/tauri.conf.json"
+
+APK_VARIANT=release
+if [[ -z ${APK:-} ]]; then
+  APK=$RATSPEAK_ROOT/dist/Tema-Ratspeak-$APP_VERSION.apk
+  if [[ ! -f $APK ]]; then
+    APK=$APP_DIR/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+    APK_VARIANT=debug
+  fi
+fi
+[[ $APK == *debug* ]] && APK_VARIANT=debug
+APK_NAME=Tema-Ratspeak-$APP_VERSION.apk
+[[ $APK_VARIANT == debug ]] && APK_NAME=Tema-Ratspeak-$APP_VERSION-debug.apk
+if [[ -f $APK ]]; then
+  cp "$APK" "$OUT/assets/$APK_NAME"
+  note "Android: $APK ($APK_VARIANT)"
+else
+  missing+=("Android APK (looked for $APK)")
+  APK_NAME=
+fi
+
+MAC_VARIANT=release
+if [[ -z ${MAC_APP:-} ]]; then
+  MAC_APP="$APP_DIR/src-tauri/target/release/bundle/macos/Tema Ratspeak.app"
+  if [[ ! -d $MAC_APP ]]; then
+    MAC_APP="$APP_DIR/src-tauri/target/debug/bundle/macos/Tema Ratspeak.app"
+    MAC_VARIANT=debug
+  fi
+fi
+[[ $MAC_APP == */debug/* ]] && MAC_VARIANT=debug
+MAC_NAME=Tema-Ratspeak-$APP_VERSION-macos.zip
+[[ $MAC_VARIANT == debug ]] && MAC_NAME=Tema-Ratspeak-$APP_VERSION-macos-debug.zip
+if [[ -d $MAC_APP ]] && command -v ditto >/dev/null; then
+  # ditto keeps the bundle's symlinks, extended attributes and permissions.
+  ditto -c -k --keepParent "$MAC_APP" "$OUT/assets/$MAC_NAME"
+  note "macOS: $MAC_APP ($MAC_VARIANT)"
+else
+  missing+=("macOS app (looked for $MAC_APP; zipping needs macOS ditto)")
+  MAC_NAME=
+fi
+
+# The Reticulum License asks for its notice in every copy of Ratspeak.
+LICENSE_NAME=Ratspeak-LICENSE.txt
+if [[ -f $APP_DIR/LICENSE ]]; then
+  cp "$APP_DIR/LICENSE" "$OUT/assets/$LICENSE_NAME"
+else
+  missing+=("Ratspeak LICENSE (looked for $APP_DIR/LICENSE)")
+  LICENSE_NAME=
+fi
+
+# --- Manifest -----------------------------------------------------------
+# Firmware files are named relative to the manifest, so once latest.json
+# pins the manifest to a commit, they are pinned too. Everything else is a
+# GitHub Release asset (link only: release downloads have no CORS).
+python3 - "$OUT" "$TAG" "$DOWNLOAD_BASE" "$FIRMWARE_ENV" "$FW_VERSION" "$FIRMWARE_COMMIT" \
+  "$APP_HASH" "$SOURCE" "$APP_VERSION" "$APK_NAME" "$APK_VARIANT" "$MAC_NAME" "$MAC_VARIANT" \
+  "$LICENSE_NAME" <<'PY'
+import datetime, hashlib, json, os, sys
+(out, tag, base, env, fw_version, commit, app_hash, source, app_version,
+ apk, apk_variant, mac, mac_variant, license_name) = sys.argv[1:]
+
+def info(path, url, **extra):
+    data = open(path, "rb").read()
+    return {"name": os.path.basename(path), "url": url, "size": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(), **extra}
+
+def asset(name, **extra):
+    return info(os.path.join(out, "assets", name), f"{base}/{name}", **extra)
+
+layout = [("bootloader", "bootloader.bin", "0x0"), ("partitions", "partitions.bin", "0x8000"),
+          ("boot_app0", "boot_app0.bin", "0xe000"), ("app", "firmware.bin", "0x10000")]
+files = [info(os.path.join(out, "firmware", name), name, role=role, offset=offset)
+         for role, name, offset in layout]
+apps = []
+if apk:
+    apps.append(asset(apk, platform="android", version=app_version, variant=apk_variant))
+if mac:
+    apps.append(asset(mac, platform="macos", version=app_version, variant=mac_variant))
+manifest = {
+    "schema": 1,
+    "version": tag,
+    "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "firmware": {"env": env, "chip": "ESP32-S3", "version": fw_version, "commit": commit,
+                 "baudRate": 921600, "appHash": app_hash, "files": files,
+                 "source": asset(source)},
+    "apps": apps,
+    "notices": [asset(license_name)] if license_name else [],
+}
+with open(os.path.join(out, "firmware", "manifest.json"), "w") as f:
+    json.dump(manifest, f, indent=2)
+    f.write("\n")
+PY
+
+{
+  echo "Unofficial build based on Reticulum, Ratspeak and URNS; not made or endorsed by those projects."
+  echo
+  echo "- Firmware $FW_VERSION for Heltec WiFi LoRa 32 V4 (\`$FIRMWARE_ENV\`), built from rnode-urns \`$SHORT\`. Flash it from the site. The complete source of this build is \`$SOURCE\` (GNU GPL v3)."
+  [[ -n $APK_NAME ]] && echo "- Ratspeak $APP_VERSION for Android: \`$APK_NAME\` ($APK_VARIANT build)."
+  [[ -n $MAC_NAME ]] && echo "- Ratspeak $APP_VERSION for macOS (Apple silicon, not signed by Apple): \`$MAC_NAME\` ($MAC_VARIANT build)."
+  [[ -n $LICENSE_NAME ]] && echo "- Ratspeak is distributed under the Reticulum License: see \`$LICENSE_NAME\`."
+  true
+} >"$OUT/notes.md"
+echo "$TAG" >"$ROOT/release/out/LATEST"
+note "staged in ${OUT#"$ROOT"/}"
+
+# --- firmware branch ----------------------------------------------------
+git_wt() { git -C "$WORKTREE" -c core.hooksPath=/dev/null "$@"; }
+if [[ ! -d $WORKTREE ]]; then
+  if git -C "$ROOT" show-ref --verify --quiet refs/heads/firmware; then
+    git -C "$ROOT" worktree add --quiet "$WORKTREE" firmware
+  elif git -C "$ROOT" show-ref --verify --quiet refs/remotes/origin/firmware; then
+    git -C "$ROOT" worktree add --quiet -b firmware "$WORKTREE" origin/firmware
+  else
+    # Orphan: the branch shares no history (and no site code) with main.
+    git -C "$ROOT" worktree add --quiet --detach "$WORKTREE"
+    git_wt switch --quiet --orphan firmware
+    cat >"$WORKTREE/README.md" <<'EOF'
+# firmware
+
+Firmware for the Ratspeak LoRa site's web flasher, served through
+raw.githubusercontent.com (which, unlike release downloads, allows CORS).
+
+- `<tag>/` one release: bootloader.bin, partitions.bin, boot_app0.bin,
+  firmware.bin and manifest.json (sizes, SHA-256, flash offsets).
+- `latest.json` the newest release; its manifest URL is pinned to the
+  commit that added `<tag>/`, so the raw cache never serves a mix.
+
+Written by `scripts/release.sh` on main. Never merge this branch.
+EOF
+    git_wt add README.md
+    git_wt commit --quiet -m "firmware: start the branch the web flasher reads"
+  fi
+fi
+[[ $(git_wt branch --show-current) == firmware ]] || die "$WORKTREE is not on the firmware branch"
+[[ -z $(git_wt status --porcelain) ]] || die "$WORKTREE has uncommitted changes"
+[[ ! -e $WORKTREE/$TAG ]] || die "$TAG is already on the firmware branch: pick another TAG"
+
+mkdir "$WORKTREE/$TAG"
+cp "$OUT/firmware/"* "$WORKTREE/$TAG/"
+git_wt add "$TAG"
+git_wt commit --quiet -m "firmware: add $TAG (rnode-urns $SHORT, firmware $FW_VERSION)"
+FILES_COMMIT=$(git_wt rev-parse HEAD)
+
+python3 - "$WORKTREE/latest.json" "$TAG" "$RAW_BASE/$FILES_COMMIT/$TAG/manifest.json" <<'PY'
+import json, sys
+path, tag, url = sys.argv[1:]
+with open(path, "w") as f:
+    json.dump({"schema": 1, "version": tag, "manifest": url}, f, indent=2)
+    f.write("\n")
+PY
+git_wt add latest.json
+git_wt commit --quiet -m "firmware: offer $TAG as the latest release"
+note "firmware branch: $(git_wt log --oneline -2 | tr '\n' ';' | sed 's/;$//')"
+
+# --- What to run --------------------------------------------------------
+assets=()
+for name in "$APK_NAME" "$MAC_NAME" "$SOURCE" "$LICENSE_NAME"; do
+  [[ -n $name ]] && assets+=("release/out/$TAG/assets/$name")
+done
+echo
+if [[ ${#missing[@]} -gt 0 ]]; then
+  echo "Not staged (the release goes out without them):"
+  printf '  - %s\n' "${missing[@]}"
+  echo
+fi
+echo "Nothing was uploaded. Check the files, then from $ROOT run, in this order"
+echo "(assets first, so latest.json never points at a missing download):"
+echo
+printf '  gh release create %q --repo %q --title %q --notes-file %q' \
+  "$TAG" "$GITHUB_REPO" "Ratspeak LoRa $TAG" "release/out/$TAG/notes.md"
+printf ' \\\n      %q' "${assets[@]}"
+echo
+echo "  git push origin firmware"

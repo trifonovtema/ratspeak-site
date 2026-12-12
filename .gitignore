@@ -28,3 +28,6 @@ release/out
 .DS_Store
 *.suo
 *.sw?
+
+# Local checkout of the orphan firmware branch (scripts/release.sh)
+release/firmware-worktree
