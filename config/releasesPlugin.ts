@@ -4,41 +4,60 @@ import * as path from "node:path";
 import type { Plugin } from "vite";
 
 /*
- * Serves release files to the dev and preview servers, the way nginx serves
- * the mirrored GitHub release in production (README, "Deploy"):
+ * Serves a release to the dev and preview servers, the way the `firmware`
+ * branch serves it through raw.githubusercontent.com in production:
  *
- *   /releases/local/<file>    the release `make release` staged last,
- *                             release/out/<tag>/ with <tag> from release/out/LATEST
- *   /releases/fixture/<file>  e2e/fixtures/release/ (Playwright; fake firmware)
+ *   /releases/local/latest.json      index of the release `make release`
+ *                                    staged last (tag in release/out/LATEST)
+ *   /releases/local/<tag>/<file>     release/out/<tag>/firmware/<file>
+ *   /releases/fixture/<path>         e2e/fixtures/release/<path> (Playwright)
  *
- * Only in Vite's own servers: production images never contain these files.
+ * Only in Vite's own servers: production builds never contain these files.
  */
 const CONTENT_TYPES: Record<string, string> = {
   ".json": "application/json",
   ".bin": "application/octet-stream",
-  ".apk": "application/vnd.android.package-archive",
-  ".zip": "application/zip",
 };
 
-export const resolveReleaseFile = (
+export type ReleaseResponse =
+  | { kind: "file"; file: string }
+  | { kind: "json"; body: string };
+
+const inside = (dir: string, rest: string): string | null => {
+  const file = path.resolve(dir, decodeURIComponent(rest));
+  if (!file.startsWith(dir + path.sep)) return null; // ../ in the URL
+  return existsSync(file) && statSync(file).isFile() ? file : null;
+};
+
+export const resolveRelease = (
   root: string,
   url: string,
-): string | null => {
+): ReleaseResponse | null => {
   const match = /^\/releases\/(local|fixture)\/([^?#]+)/.exec(url);
   if (!match) return null;
   const [, source, rest] = match;
-  let dir: string;
   if (source === "fixture") {
-    dir = path.join(root, "e2e/fixtures/release");
-  } else {
-    const latest = path.join(root, "release/out/LATEST");
-    if (!existsSync(latest)) return null;
-    dir = path.join(root, "release/out", readFileSync(latest, "utf8").trim());
+    const file = inside(path.join(root, "e2e/fixtures/release"), rest);
+    return file ? { kind: "file", file } : null;
   }
-  const file = path.resolve(dir, decodeURIComponent(rest));
-  // No way out of the release folder (../ in the URL).
-  if (!file.startsWith(dir + path.sep)) return null;
-  return existsSync(file) && statSync(file).isFile() ? file : null;
+  const latest = path.join(root, "release/out/LATEST");
+  if (!existsSync(latest)) return null;
+  const tag = readFileSync(latest, "utf8").trim();
+  if (rest === "latest.json") {
+    const body = JSON.stringify({
+      schema: 1,
+      version: tag,
+      manifest: `${tag}/manifest.json`,
+    });
+    return { kind: "json", body };
+  }
+  const prefix = `${tag}/`;
+  if (!rest.startsWith(prefix)) return null;
+  const file = inside(
+    path.join(root, "release/out", tag, "firmware"),
+    rest.slice(prefix.length),
+  );
+  return file ? { kind: "file", file } : null;
 };
 
 export const releasesPlugin = (root: string): Plugin => {
@@ -48,19 +67,22 @@ export const releasesPlugin = (root: string): Plugin => {
     next: () => void,
   ) => {
     if (!req.url?.startsWith("/releases/")) return next();
-    const file = resolveReleaseFile(root, req.url);
-    if (!file) {
+    const found = resolveRelease(root, req.url);
+    res.setHeader("Cache-Control", "no-cache");
+    if (!found) {
       res.statusCode = 404;
       res.end("Not found");
-      return;
+    } else if (found.kind === "json") {
+      res.setHeader("Content-Type", "application/json");
+      res.end(found.body);
+    } else {
+      res.setHeader(
+        "Content-Type",
+        CONTENT_TYPES[path.extname(found.file)] ?? "application/octet-stream",
+      );
+      res.setHeader("Content-Length", String(statSync(found.file).size));
+      createReadStream(found.file).pipe(res);
     }
-    res.setHeader(
-      "Content-Type",
-      CONTENT_TYPES[path.extname(file)] ?? "application/octet-stream",
-    );
-    res.setHeader("Content-Length", String(statSync(file).size));
-    res.setHeader("Cache-Control", "no-cache");
-    createReadStream(file).pipe(res);
   };
   return {
     name: "ratspeak-releases",

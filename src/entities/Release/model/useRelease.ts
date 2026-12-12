@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-import { RELEASES_BASE_URL } from "@/shared/config/env.ts";
+import { RELEASE_INDEX_URL } from "@/shared/config/env.ts";
 
-import { fetchManifest, ReleaseError } from "./download.ts";
+import { fetchRelease, ReleaseError } from "./download.ts";
 import type { ReleaseManifest } from "./types.ts";
 
 export type ReleaseState =
@@ -13,13 +13,13 @@ export type ReleaseState =
 
 /** The published release manifest; loaded once per mount. */
 export const useRelease = (
-  baseUrl: string = RELEASES_BASE_URL,
+  indexUrl: string = RELEASE_INDEX_URL,
 ): ReleaseState => {
   const [state, setState] = useState<ReleaseState>({ status: "loading" });
 
   useEffect(() => {
     let active = true;
-    fetchManifest(baseUrl).then(
+    fetchRelease(indexUrl).then(
       (manifest) => {
         if (active) setState({ status: "ready", manifest });
       },
@@ -38,7 +38,7 @@ export const useRelease = (
     return () => {
       active = false;
     };
-  }, [baseUrl]);
+  }, [indexUrl]);
 
   return state;
 };

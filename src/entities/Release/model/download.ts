@@ -1,7 +1,7 @@
 import { fromHex, toHex } from "@/shared/lib/bytes.ts";
 import { sha256Hex } from "@/shared/lib/sha256.ts";
 
-import { parseManifest } from "./parseManifest.ts";
+import { parseManifest, parseReleaseIndex } from "./parseManifest.ts";
 import type { ReleaseManifest } from "./types.ts";
 
 export type ReleaseErrorKind =
@@ -25,34 +25,49 @@ export class ReleaseError extends Error {
 
 type Fetch = typeof fetch;
 
-export const manifestUrl = (baseUrl: string): string =>
-  new URL("manifest.json", new URL(baseUrl, window.location.href)).href;
-
-/** The current release, or a ReleaseError ("not-found" when none is published). */
-export const fetchManifest = async (
-  baseUrl: string,
-  fetchImpl: Fetch = fetch,
-): Promise<ReleaseManifest> => {
-  const url = manifestUrl(baseUrl);
+const fetchJson = async (url: string, fetchImpl: Fetch): Promise<unknown> => {
   let response: Response;
   try {
-    // Revalidate every time: the same URL gets a new manifest each release.
+    // Revalidate: latest.json changes with every release.
     response = await fetchImpl(url, { cache: "no-cache" });
   } catch (cause) {
-    throw new ReleaseError("network", String(cause));
+    throw new ReleaseError("network", `${url}: ${String(cause)}`);
   }
   if (response.status === 404) throw new ReleaseError("not-found", url);
-  if (!response.ok)
+  if (!response.ok) {
     throw new ReleaseError("network", `${url}: HTTP ${response.status}`);
-  let json: unknown;
+  }
   try {
-    json = await response.json();
+    return await response.json();
   } catch {
     throw new ReleaseError("invalid-manifest", `${url} is not JSON`);
   }
-  const parsed = parseManifest(json, url);
-  if (!parsed.ok)
+};
+
+/**
+ * The current release: latest.json names the manifest (on GitHub, by a URL
+ * pinned to the commit that added it), the manifest names everything else.
+ * A ReleaseError with kind "not-found" when nothing is published yet.
+ */
+export const fetchRelease = async (
+  indexUrl: string,
+  fetchImpl: Fetch = fetch,
+): Promise<ReleaseManifest> => {
+  const absoluteIndexUrl = new URL(indexUrl, window.location.href).href;
+  const index = parseReleaseIndex(
+    await fetchJson(absoluteIndexUrl, fetchImpl),
+    absoluteIndexUrl,
+  );
+  if (!index.ok) {
+    throw new ReleaseError("invalid-manifest", index.errors.join("; "));
+  }
+  const parsed = parseManifest(
+    await fetchJson(index.manifestUrl, fetchImpl),
+    index.manifestUrl,
+  );
+  if (!parsed.ok) {
     throw new ReleaseError("invalid-manifest", parsed.errors.join("; "));
+  }
   return parsed.manifest;
 };
 

@@ -5,7 +5,7 @@ import { sha256Hex } from "@/shared/lib/sha256.ts";
 
 import {
   downloadVerified,
-  fetchManifest,
+  fetchRelease,
   ReleaseError,
   verifyAppImageHash,
 } from "./download.ts";
@@ -22,19 +22,45 @@ const appImage = async () => {
   return { image, hash: toHex(new Uint8Array(digest)) };
 };
 
-describe("fetchManifest", () => {
+describe("fetchRelease", () => {
   it("reports a missing release as not-found", async () => {
     await expect(
-      fetchManifest("/releases/latest/", respond(null, 404)),
-    ).rejects.toMatchObject({
-      kind: "not-found",
-    });
+      fetchRelease("/releases/latest.json", respond(null, 404)),
+    ).rejects.toMatchObject({ kind: "not-found" });
   });
 
-  it("refuses an invalid manifest", async () => {
+  it("follows latest.json to the manifest it pins", async () => {
+    const manifest = {
+      schema: 1,
+      version: "v1",
+      date: "2026-12-13T00:00:00Z",
+      apps: [],
+    };
+    const fetchImpl = vi.fn<typeof fetch>((input) =>
+      Promise.resolve(
+        String(input as string).endsWith("latest.json")
+          ? new Response(
+              JSON.stringify({
+                schema: 1,
+                version: "v1",
+                manifest: "https://raw.example/o/r/abc123/v1/manifest.json",
+              }),
+            )
+          : new Response(JSON.stringify(manifest)),
+      ),
+    );
     await expect(
-      fetchManifest(
-        "/releases/latest/",
+      fetchRelease("/releases/latest.json", fetchImpl),
+    ).resolves.toMatchObject({ version: "v1", firmware: null });
+    expect(fetchImpl.mock.calls[1][0]).toBe(
+      "https://raw.example/o/r/abc123/v1/manifest.json",
+    );
+  });
+
+  it("refuses an invalid index", async () => {
+    await expect(
+      fetchRelease(
+        "/releases/latest.json",
         respond(JSON.stringify({ schema: 9 })),
       ),
     ).rejects.toMatchObject({ kind: "invalid-manifest" });

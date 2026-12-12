@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_RELEASES_BASE_URL?: string;
+  readonly VITE_RELEASE_INDEX_URL?: string;
   readonly VITE_DEVICE_MOCK?: string;
 }
 

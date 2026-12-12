@@ -243,3 +243,29 @@ export const parseManifest = (
     },
   };
 };
+
+export type IndexResult =
+  | { ok: true; version: string; manifestUrl: string }
+  | { ok: false; errors: string[] };
+
+/**
+ * latest.json: `{ "schema": 1, "version": "v2026.12.13", "manifest": "<url>" }`,
+ * the manifest URL absolute (pinned to a commit) or relative to the index.
+ */
+export const parseReleaseIndex = (
+  raw: unknown,
+  indexUrl: string,
+): IndexResult => {
+  if (!isObject(raw))
+    return { ok: false, errors: ["latest.json is not an object"] };
+  const errors: string[] = [];
+  if (raw.schema !== 1) errors.push("latest.json: schema must be 1");
+  if (!isNonEmptyString(raw.version))
+    errors.push("latest.json: version is missing");
+  const manifestUrl = isNonEmptyString(raw.manifest)
+    ? resolveUrl(raw.manifest, indexUrl)
+    : null;
+  if (!manifestUrl) errors.push("latest.json: manifest is not a URL");
+  if (errors.length > 0 || !manifestUrl) return { ok: false, errors };
+  return { ok: true, version: raw.version as string, manifestUrl };
+};

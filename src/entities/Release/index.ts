@@ -11,12 +11,12 @@ export {
   APP_PARTITION_SIZE,
   FIRMWARE_LAYOUT,
   parseManifest,
+  parseReleaseIndex,
 } from "./model/parseManifest.ts";
 export {
   appHashBytes,
   downloadVerified,
-  fetchManifest,
-  manifestUrl,
+  fetchRelease,
   ReleaseError,
   verifyAppImageHash,
   type ReleaseErrorKind,

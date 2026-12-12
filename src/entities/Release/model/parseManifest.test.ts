@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { parseManifest, parseOffset } from "./parseManifest.ts";
+import {
+  parseManifest,
+  parseOffset,
+  parseReleaseIndex,
+} from "./parseManifest.ts";
 
 const SHA = "a".repeat(64);
 const BASE = "https://rns.example/releases/latest/manifest.json";
@@ -165,5 +169,34 @@ describe("parseManifest", () => {
       false,
     );
     expect(parseManifest("[]", BASE).ok).toBe(false);
+  });
+});
+
+describe("parseReleaseIndex", () => {
+  it("resolves a relative manifest against the index", () => {
+    expect(
+      parseReleaseIndex(
+        { schema: 1, version: "v1", manifest: "v1/manifest.json" },
+        "http://localhost:5173/releases/fixture/latest.json",
+      ),
+    ).toEqual({
+      ok: true,
+      version: "v1",
+      manifestUrl: "http://localhost:5173/releases/fixture/v1/manifest.json",
+    });
+  });
+
+  it("keeps an absolute pinned manifest URL", () => {
+    const pinned =
+      "https://raw.githubusercontent.com/o/r/0123abc/v1/manifest.json";
+    expect(
+      parseReleaseIndex({ schema: 1, version: "v1", manifest: pinned }, BASE),
+    ).toMatchObject({ manifestUrl: pinned });
+  });
+
+  it("refuses an index without a manifest", () => {
+    expect(parseReleaseIndex({ schema: 1, version: "v1" }, BASE).ok).toBe(
+      false,
+    );
   });
 });
