@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-e2e
+coverage
+.playwright
+test-results
+playwright-report
+release
+infra
+.git
+.husky/_
+*.local
+.env.local
