@@ -1,5 +1,6 @@
 import { bytesEqual } from "@/shared/lib/bytes.ts";
 import {
+  ESPRESSIF_USB_VENDOR_ID,
   reopenPort,
   type SerialApi,
   type SerialLink,
@@ -14,6 +15,12 @@ import {
   resetBoard,
   sendFirmwareHash,
 } from "./boardLink.ts";
+
+/**
+ * Port picker filter: the Heltec V4 is on USB through the ESP32-S3 itself
+ * (no USB-UART chip), so it shows Espressif's vendor ID.
+ */
+export const BOARD_PORT_FILTERS = [{ usbVendorId: ESPRESSIF_USB_VENDOR_ID }];
 
 export type BoardErrorCode =
   /** The port did not come back and the user picked none. */

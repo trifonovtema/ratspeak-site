@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+
+import type { FirmwareFile, FirmwareRelease } from "@/entities/Release";
+import { toHex } from "@/shared/lib/bytes.ts";
+import type { Devices } from "@/shared/lib/device";
+import {
+  createFakeImageWriter,
+  createFakeSerialApi,
+  FakeBoard,
+  type FakeBoardScenario,
+  type FakeSerialPort,
+} from "@/shared/lib/fakeBoard";
+import { sha256Hex } from "@/shared/lib/sha256.ts";
+
+import {
+  flashReducer,
+  initialFlashState,
+  type FlashEvent,
+} from "./flashState.ts";
+import { buildFlashPlan, type FlashMode } from "./plan.ts";
+import { runFlash } from "./runFlash.ts";
+
+const makeRelease = async () => {
+  const body = new Uint8Array(1000).map((_, i) => (i * 7) & 0xff);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", body));
+  const app = new Uint8Array([...body, ...hash]);
+  const blobs: Record<string, Uint8Array> = {
+    "bootloader.bin": new Uint8Array(64).fill(1),
+    "partitions.bin": new Uint8Array(32).fill(2),
+    "boot_app0.bin": new Uint8Array(16).fill(3),
+    "firmware.bin": app,
+  };
+  const layout: Array<[FirmwareFile["role"], string, number]> = [
+    ["bootloader", "bootloader.bin", 0x0],
+    ["partitions", "partitions.bin", 0x8000],
+    ["boot_app0", "boot_app0.bin", 0xe000],
+    ["app", "firmware.bin", 0x10000],
+  ];
+  const files: FirmwareFile[] = await Promise.all(
+    layout.map(async ([role, name, offset]) => ({
+      role,
+      name,
+      offset,
+      url: `https://x/${name}`,
+      size: blobs[name].length,
+      sha256: await sha256Hex(blobs[name]),
+    })),
+  );
+  const firmware: FirmwareRelease = {
+    env: "heltec32v4pa_urns",
+    chip: "ESP32-S3",
+    version: "1.86",
+    commit: "804fed3",
+    baudRate: 921600,
+    appHash: toHex(hash),
+    files,
+    source: { name: "s", url: "https://x/s", size: 1, sha256: "0".repeat(64) },
+  };
+  return { firmware, blobs, hash };
+};
+
+const flash = async (
+  mode: FlashMode,
+  scenario: FakeBoardScenario = {},
+  askForPort: () => Promise<FakeSerialPort | null> = () =>
+    Promise.resolve(null),
+  onBoard?: (board: FakeBoard) => void,
+) => {
+  const { firmware, blobs, hash } = await makeRelease();
+  const board = new FakeBoard({ bootMs: 40, ...scenario });
+  onBoard?.(board);
+  const devices: Devices = {
+    serial: createFakeSerialApi(board),
+    writer: createFakeImageWriter(board),
+    timeScale: 0.01,
+    simulated: true,
+  };
+  const events: FlashEvent[] = [];
+  const plan = buildFlashPlan(firmware, mode);
+  await runFlash({
+    devices,
+    firmware,
+    plan,
+    port: board.port,
+    emit: (event) => events.push(event),
+    askForPort,
+    download: (file) => Promise.resolve(blobs[file.name]),
+  });
+  const state = events.reduce(
+    flashReducer,
+    flashReducer(initialFlashState, { type: "started", plan }),
+  );
+  return { board, events, state, hash };
+};
+
+describe("runFlash", () => {
+  it("updates a working board and keeps its device info", async () => {
+    const { board, state, hash } = await flash("update");
+    expect(state.status).toBe("done");
+    expect(state.outcome).toEqual({ chip: "ESP32-S3", deviceInfo: "kept" });
+    expect(Object.values(state.steps).every((s) => s === "done")).toBe(true);
+    expect(state.images.every((image) => image.written === image.total)).toBe(
+      true,
+    );
+    expect(board.targetHash).toEqual(hash);
+    expect(board.hwReady).toBe(true);
+  });
+
+  it("installs fresh: erases, writes new device info and the hash", async () => {
+    const { board, state } = await flash("fresh", { provisioned: true });
+    expect(state.status).toBe("done");
+    expect(state.outcome?.deviceInfo).toBe("written");
+    expect(board.deviceInfoValid).toBe(true);
+    expect(board.hwReady).toBe(true);
+  });
+
+  it("gives a board without device info one during an update", async () => {
+    const { board, state } = await flash("update", { provisioned: false });
+    expect(state.outcome?.deviceInfo).toBe("written");
+    expect(board.hwReady).toBe(true);
+  });
+
+  it("stops an update on a board whose device info is locked and broken", async () => {
+    const { state } = await flash("update", {
+      provisioned: false,
+      damagedDeviceInfo: true,
+    });
+    expect(state.status).toBe("failed");
+    expect(state.failure?.code).toBe("deviceInfoLocked");
+  });
+
+  it("refuses another chip before writing anything", async () => {
+    const { board, state } = await flash("fresh", { chip: "ESP32" });
+    expect(state.failure).toMatchObject({ code: "wrongChip", chip: "ESP32" });
+    expect(board.deviceInfoValid).toBe(true); // not erased
+  });
+
+  it("explains a cable pulled while writing", async () => {
+    const { state } = await flash("update", { disconnectWhileWritingAt: 0.5 });
+    expect(state.status).toBe("failed");
+    expect(state.failure?.code).toBe("disconnected");
+    expect(state.steps.write).toBe("active");
+  });
+
+  it("explains a board held by Bluetooth after flashing", async () => {
+    const { state } = await flash("update", { bluetoothHostConnected: true });
+    expect(state.failure?.code).toBe("boardSilent");
+  });
+
+  it("asks for the port again when the board does not come back by itself", async () => {
+    let asked = 0;
+    let fakeBoard: FakeBoard | null = null;
+    const { state } = await flash(
+      "update",
+      { usbReturnMs: 60_000 },
+      () => {
+        asked += 1;
+        return Promise.resolve(fakeBoard?.plugBackIn() ?? null);
+      },
+      (board) => {
+        fakeBoard = board;
+      },
+    );
+    // Once after flashing, once after the restart that applies the hash.
+    expect(asked).toBe(2);
+    expect(state.status).toBe("done");
+  });
+
+  it("fails plainly when the user does not pick the port again", async () => {
+    const { state } = await flash("update", { usbReturnMs: 60_000 });
+    expect(state.failure?.code).toBe("portLost");
+  });
+
+  it("reports the ROM bootloader not answering", async () => {
+    const { state } = await flash("update", { bootloaderUnreachable: true });
+    expect(state.failure?.code).toBe("bootloaderUnreachable");
+  });
+});

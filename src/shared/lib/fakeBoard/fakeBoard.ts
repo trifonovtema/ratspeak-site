@@ -41,6 +41,11 @@ export interface FakeBoardScenario {
   radioFails?: boolean;
   /** Milliseconds from restart to answering DETECT. */
   bootMs?: number;
+  /**
+   * Milliseconds until the board is back on USB after a restart; by default
+   * half the boot time. Longer than the site waits: it asks for the port.
+   */
+  usbReturnMs?: number;
 }
 
 const CMD = {
@@ -195,6 +200,14 @@ export class FakeBoard {
     this.port = this.newPort();
   }
 
+  /** The board shows up on USB again now (as if re-plugged). */
+  plugBackIn(): FakeSerialPort {
+    clearTimeout(this.usbReturnTimer);
+    return this.port.lost ? this.newPort() : this.port;
+  }
+
+  private usbReturnTimer: ReturnType<typeof setTimeout> | undefined;
+
   private newPort() {
     const port = new FakeSerialPort(this);
     this.ports.push(port);
@@ -240,7 +253,10 @@ export class FakeBoard {
     const bootMs = this.scenario.bootMs ?? 300;
     if (this.scenario.reenumerate) {
       this.port.lose();
-      setTimeout(() => this.newPort(), Math.min(150, bootMs / 2));
+      this.usbReturnTimer = setTimeout(
+        () => this.newPort(),
+        this.scenario.usbReturnMs ?? Math.min(150, bootMs / 2),
+      );
     }
     setTimeout(() => {
       this.booted = true;
@@ -341,6 +357,8 @@ export const createFakeSerialApi = (board: FakeBoard): SerialApi => ({
       ? Promise.reject(
           new DOMException("No port selected by the user.", "NotFoundError"),
         )
-      : Promise.resolve(board.port),
+      : // Picking the board after it went missing finds it again, as if
+        // it had just been plugged back in.
+        Promise.resolve(board.plugBackIn()),
   getPorts: () => Promise.resolve(board.ports.filter((port) => !port.lost)),
 });

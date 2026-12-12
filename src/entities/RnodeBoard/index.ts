@@ -25,6 +25,7 @@ export {
   type RadioSettings,
 } from "./model/radio.ts";
 export {
+  BOARD_PORT_FILTERS,
   BoardError,
   BoardSession,
   storeFirmwareHash,

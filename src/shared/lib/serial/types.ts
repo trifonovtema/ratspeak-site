@@ -25,3 +25,7 @@ export interface SerialApi {
 
 /** Espressif's USB VID: the ESP32-S3's own USB (Heltec V4 has no USB-UART chip). */
 export const ESPRESSIF_USB_VENDOR_ID = 0x303a;
+
+/** The port picker was closed without a choice: not an error. */
+export const isPortPickerCancelled = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === "NotFoundError";
