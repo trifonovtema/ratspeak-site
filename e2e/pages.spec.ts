@@ -1,0 +1,94 @@
+import { expect, test } from "@playwright/test";
+
+import { useBoard } from "./support.ts";
+
+test.beforeEach(async ({ page }) => {
+  await useBoard(page);
+});
+
+test("home says it is an unofficial build and leads to flashing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("home-unofficial")).toContainText(
+    "not the official Reticulum, Ratspeak or URNS project",
+  );
+  await expect(page.getByTestId("unofficial-notice")).toContainText(
+    "based on Reticulum, Ratspeak and URNS",
+  );
+  await page.getByRole("link", { name: "Flash a board" }).first().click();
+  await expect(page).toHaveURL(/\/flash$/);
+  await expect(page).toHaveTitle("Flash a Heltec V4 board · Ratspeak LoRa");
+});
+
+test("switches to Russian and remembers it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "ru", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.getByRole("link", { name: "Загрузки" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Загрузки" })).toBeVisible();
+  await page.getByRole("button", { name: "en", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Downloads" })).toBeVisible();
+});
+
+test.describe("in a Russian browser", () => {
+  test.use({ locale: "ru-RU" });
+  test("opens in Russian", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+    await expect(
+      page.getByRole("link", { name: "Прошивка платы" }),
+    ).toBeVisible();
+  });
+});
+
+test("downloads link the GitHub release files and explain each platform", async ({
+  page,
+}) => {
+  await page.goto("/downloads");
+  const android = page.getByTestId("download-android");
+  await expect(
+    android.getByRole("link", { name: "Download APK" }),
+  ).toHaveAttribute(
+    "href",
+    "https://github.com/OWNER/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1.apk",
+  );
+  await expect(android).toContainText("Install unknown apps");
+  const mac = page.getByTestId("download-macos");
+  await expect(
+    mac.getByRole("link", { name: "Download for Mac" }),
+  ).toHaveAttribute("href", /Tema-Ratspeak-1\.1\.1-macos\.zip$/);
+  await expect(mac).toContainText("Open Anyway");
+  await expect(mac).toContainText("test build");
+  await expect(page.getByTestId("download-ios")).toContainText("TestFlight");
+  await expect(
+    page
+      .getByTestId("download-source")
+      .getByRole("link", { name: "Download source" }),
+  ).toHaveAttribute("href", /rnode-urns-804fed3-source\.tar\.gz$/);
+  await expect(
+    page
+      .getByTestId("download-license")
+      .getByRole("link", { name: "Read the license" }),
+  ).toHaveAttribute("href", /Ratspeak-LICENSE\.txt$/);
+});
+
+test("help answers open and close", async ({ page }) => {
+  await page.goto("/help");
+  const question = page.getByRole("button", {
+    name: "What is the firmware hash?",
+  });
+  await question.click();
+  await expect(
+    page.getByText("At every start the firmware checks itself"),
+  ).toBeVisible();
+});
+
+test("unknown addresses show a page, not an error", async ({ page }) => {
+  await page.goto("/no-such-page");
+  await expect(
+    page.getByRole("heading", { name: "Page not found" }),
+  ).toBeVisible();
+});

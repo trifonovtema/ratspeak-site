@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "version": "v0.0.0-fixture",
+  "date": "2026-12-13T00:00:00Z",
+  "firmware": {
+    "env": "heltec32v4pa_urns",
+    "chip": "ESP32-S3",
+    "version": "1.86",
+    "commit": "804fed3c0ffee000000000000000000000000000",
+    "baudRate": 921600,
+    "appHash": "7486da8f1e13943fae21a0b043f1e99640d7d8ebafb25266478b5cddae1272b5",
+    "files": [
+      {
+        "role": "bootloader",
+        "name": "bootloader.bin",
+        "url": "bootloader.bin",
+        "offset": "0x0",
+        "size": 1024,
+        "sha256": "95fe6f7a247ddd494b18c972b3f00e76b65d718bf309756b06a4659726e7947e"
+      },
+      {
+        "role": "partitions",
+        "name": "partitions.bin",
+        "url": "partitions.bin",
+        "offset": "0x8000",
+        "size": 512,
+        "sha256": "bd3791c44ee198a653a0a8ec8a7d86a3c52161cf9960c6ec055390643371199b"
+      },
+      {
+        "role": "boot_app0",
+        "name": "boot_app0.bin",
+        "url": "boot_app0.bin",
+        "offset": "0xe000",
+        "size": 256,
+        "sha256": "3d6876a0146de8576eb2395a858de1213d1b92c65b779df3a331cfd5a4584546"
+      },
+      {
+        "role": "app",
+        "name": "firmware.bin",
+        "url": "firmware.bin",
+        "offset": "0x10000",
+        "size": 4128,
+        "sha256": "8d23260a24e6b740fff48d0107a6ea80962f9fd3361b3d7f33a8757c3f9fb833"
+      }
+    ],
+    "source": {
+      "name": "rnode-urns-804fed3-source.tar.gz",
+      "url": "https://github.com/OWNER/ratspeak-site/releases/download/v0.0.0-fixture/rnode-urns-804fed3-source.tar.gz",
+      "size": 1234567,
+      "sha256": "25a6634263c1b1f6fc4697a04e2b9904ea4b042a89af59dc93ec1f5d44848a26"
+    }
+  },
+  "apps": [
+    {
+      "name": "Tema-Ratspeak-1.1.1.apk",
+      "url": "https://github.com/OWNER/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1.apk",
+      "size": 46800000,
+      "sha256": "dd37c2d7274f7ea982cb83390c36918fee9ce8889073c44b68cdc00bdb8c3e04",
+      "platform": "android",
+      "version": "1.1.1",
+      "variant": "release"
+    },
+    {
+      "name": "Tema-Ratspeak-1.1.1-macos.zip",
+      "url": "https://github.com/OWNER/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1-macos.zip",
+      "size": 60000000,
+      "sha256": "348a629f5ceed032c3e8706ec47d9bfafb00fb4250b018dd965435ca50cb836e",
+      "platform": "macos",
+      "version": "1.1.1",
+      "variant": "debug"
+    }
+  ],
+  "notices": [
+    {
+      "name": "Ratspeak-LICENSE.txt",
+      "url": "https://github.com/OWNER/ratspeak-site/releases/download/v0.0.0-fixture/Ratspeak-LICENSE.txt",
+      "size": 2000,
+      "sha256": "49cb34e27fc75301ab83ddc594153cbc93ba4f3efdbd8fb09545b725cf742301"
+    }
+  ]
+}

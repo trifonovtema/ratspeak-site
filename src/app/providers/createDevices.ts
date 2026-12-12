@@ -22,7 +22,7 @@ export const createDevices = async (): Promise<Devices> => {
     const { FakeBoard, createFakeImageWriter, createFakeSerialApi } =
       await import("@/shared/lib/fakeBoard");
     const scenario = window.__RATSPEAK_FAKE_BOARD__ ?? {};
-    const board = new FakeBoard({ bootMs: 2000, ...scenario });
+    const board = new FakeBoard({ bootMs: 200, ...scenario });
     window.__RATSPEAK_FAKE_BOARD_INSTANCE__ = board;
     return {
       serial: scenario.webSerial === false ? null : createFakeSerialApi(board),

@@ -177,6 +177,8 @@ export class FakeBoard {
   targetHash = new Uint8Array(32);
   radio: FakeRadio = {};
   savedRadio: FakeRadio | null = null;
+  /** How many times erase-flash ran. */
+  erasedCount = 0;
   bootCount = 0;
   /** Every KISS frame the host sent, for assertions. */
   readonly received: KissFrame[] = [];
@@ -265,6 +267,7 @@ export class FakeBoard {
 
   /** esptool's erase-flash: EEPROM, stored hash and settings are gone. */
   eraseFlash() {
+    this.erasedCount += 1;
     this.eeprom = new Uint8Array(EEPROM_RESERVED).fill(0xff);
     this.targetHash = new Uint8Array(32);
     this.savedRadio = null;
