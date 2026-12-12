@@ -32,3 +32,6 @@ release/out
 # Local checkout of the orphan firmware branch (scripts/release.sh)
 release/firmware-worktree
 release/*.tar
+
+# Ansible vault with the real host, user and e-mail: never in this public repo
+infra/ansible/inventories/prod/group_vars/prod/vault.yml

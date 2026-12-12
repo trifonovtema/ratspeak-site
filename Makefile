@@ -15,13 +15,14 @@ ANSIBLE := cd $(ANSIBLE_DIR) && ANSIBLE_CONFIG=ansible.cfg ansible-playbook \
 	--ask-vault-pass playbooks/site.yml $(ANSIBLE_ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev lint fmt test test-watch coverage e2e e2e-install e2e-ui \
+.PHONY: help install dev dev-mock lint fmt test test-watch coverage e2e e2e-install e2e-ui \
 	build build-e2e preview check release docker-build docker-run docker-save \
 	deploy-syntax deploy-check deploy deploy-cert clean
 
 help:
 	@echo "make install       dependencies (pnpm install)"
 	@echo "make dev           dev server on http://localhost:$(PORT) (release from release/out)"
+	@echo "make dev-mock      dev server with the e2e fixture release and a simulated board"
 	@echo "make lint          ESLint (with the FSD layer rules), Prettier check, TypeScript"
 	@echo "make fmt           format with Prettier"
 	@echo "make test          unit tests (vitest); test-watch reruns, coverage measures"
@@ -47,6 +48,9 @@ install:
 
 dev:
 	$(PNPM) dev --port $(PORT)
+
+dev-mock:
+	$(PNPM) dev --port $(PORT) --mode e2e
 
 lint:
 	$(PNPM) lint

@@ -1,0 +1,357 @@
+# Ratspeak LoRa site
+
+The public site of an **unofficial** build based on
+[Reticulum](https://reticulum.network), [Ratspeak](https://github.com/ratspeak/Ratspeak)
+and URNS (RNode firmware). The official projects do not make or endorse it.
+It does two things:
+
+- **Flash a Heltec WiFi LoRa 32 V4** from the browser (Web Serial and
+  esptool-js, desktop Chrome or Edge): update the firmware keeping settings
+  and Bluetooth pairings, or install fresh after erasing everything, then
+  store the firmware hash and check the board, as the firmware fork's
+  `make rs-flash` / `make rs-bootstrap` do.
+- **Download the apps**: the Android APK and the macOS app (GitHub Release
+  assets), with install help; iPhone is explained (TestFlight later).
+
+English and Russian, chosen from the browser's languages, with a switch.
+Default domain: `rns.trifonovtema.ru`, on the same server as tema-slalom.
+
+## Contents
+
+- [Setup](#setup)
+- [Develop](#develop)
+- [Test](#test)
+- [Build](#build)
+- [Releases](#releases)
+- [Docker](#docker)
+- [Deploy](#deploy)
+- [Make targets](#make-targets)
+- [Flashing, step by step](#flashing-step-by-step)
+- [Testing on a real board](#testing-on-a-real-board)
+- [Licenses](#licenses)
+- [Layout](#layout)
+
+## Setup
+
+Node 22 or newer and pnpm (the version is pinned in `package.json`;
+`corepack enable` provides it).
+
+```bash
+make install          # pnpm install
+make e2e-install      # Playwright's Chromium into .playwright (for make e2e)
+```
+
+## Develop
+
+```bash
+make dev              # http://localhost:5173, release from release/out (make release)
+make dev-mock         # the same with the e2e fixture release and a simulated board
+```
+
+`make dev` serves the release that `make release` staged last
+(`release/out/LATEST`) under `/releases/local/`, so a real board can be
+flashed from `http://localhost` (a secure context, like HTTPS). Without a
+staged release the Flash page says nothing is published yet.
+
+`make dev-mock` needs no board: the e2e mode swaps Web Serial for a
+simulated Heltec V4 (`src/shared/lib/fakeBoard`) that works normally. The
+e2e specs give it faults (a pulled cable, another chip, a Bluetooth app
+holding it) through `window.__RATSPEAK_FAKE_BOARD__`, set before the page
+loads (`e2e/support.ts`).
+
+## Test
+
+```bash
+make lint             # ESLint (FSD layer rules), Prettier --check, tsc
+make test             # vitest: protocol, manifest, flash runner on the simulated board
+make e2e              # Playwright: the whole UI against the simulated board
+make check            # all of the above plus the build
+```
+
+- Unit tests sit next to the code (`*.test.ts`). The flash runner and the
+  board session run against `FakeBoard`, which speaks the firmware's KISS
+  commands, keeps an EEPROM and hash like the firmware, drops off USB on
+  restart and comes back as a new port.
+- e2e specs (`e2e/`) build the site with `--mode e2e`
+  (`.env.e2e`: fixture release from `e2e/fixtures/release`, simulated
+  board) and serve it with `vite preview` on port 4175.
+
+## Build
+
+```bash
+make build            # dist/
+make preview          # http://localhost:4173
+```
+
+The production build reads the release index from `VITE_RELEASE_INDEX_URL`
+(`.env`): `https://raw.githubusercontent.com/trifonovtema/ratspeak-site/firmware/latest.json`.
+Override it in `.env.local` or the environment if the repository lives
+elsewhere (and set `GITHUB_REPO` for `make release` to match).
+
+## Releases
+
+### Where the files live
+
+| What                                                                         | Where                                           | Why                                                                                                                                 |
+| ---------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Firmware images (bootloader, partitions, boot_app0, app) and `manifest.json` | orphan branch `firmware`, one directory per tag | The flasher must `fetch()` them. raw.githubusercontent.com sends `Access-Control-Allow-Origin: *`; GitHub Release downloads do not. |
+| `latest.json`                                                                | root of the `firmware` branch                   | Says which release is newest.                                                                                                       |
+| APK, macOS zip, firmware source archive, Ratspeak license                    | GitHub Release assets                           | Downloaded by plain links: no CORS needed.                                                                                          |
+
+The `firmware` branch never merges into `main`, and `main` holds no binaries.
+
+### How the flasher finds the newest firmware
+
+1. It fetches `latest.json` by branch name:
+   `https://raw.githubusercontent.com/<repo>/firmware/latest.json`.
+2. `latest.json` names the manifest by a URL **pinned to a commit**:
+   `{"schema":1,"version":"v2026.12.13","manifest":"https://raw.githubusercontent.com/<repo>/<sha>/v2026.12.13/manifest.json"}`.
+3. The manifest names the images relative to itself, so they are pinned to
+   the same commit, with their size, SHA-256 and flash offset. The site
+   refuses a manifest with other offsets than flash.sh's
+   (0x0, 0x8000, 0xe000, 0x10000) or an app larger than the app partition.
+4. Before writing, every image is downloaded and checked against its
+   SHA-256, and the app's embedded hash (its last 32 bytes) against the
+   manifest's `appHash`. Nothing is written if any check fails.
+
+raw.githubusercontent.com caches a branch URL for about five minutes: a new
+release may show up a few minutes late, but the site never mixes files of
+two releases, because everything after `latest.json` is addressed by commit.
+
+### Making a release
+
+```bash
+make release                       # or: TAG=v2026.12.13 GITHUB_REPO=owner/name make release
+```
+
+`scripts/release.sh`:
+
+1. Takes the firmware build from `../rnode-urns/.pio_build/heltec32v4pa_urns/`
+   and `boot_app0.bin` from PlatformIO, and checks the app's embedded hash.
+2. Checks that the build matches a commit: no uncommitted changes in
+   rnode-urns, and no commit after the build changed a build input
+   (otherwise: rebuild with `make rs-build` in rnode-urns, or set
+   `FIRMWARE_COMMIT=<sha>` to the commit you built).
+3. Archives rnode-urns at that commit:
+   `rnode-urns-<sha12>-source.tar.gz` (the GPL source of the binaries).
+4. Copies the APK (`../dist/Tema-Ratspeak-<version>.apk`, else the debug
+   APK), zips the macOS app with `ditto` (release bundle, else debug) and
+   copies Ratspeak's `LICENSE` as `Ratspeak-LICENSE.txt`.
+5. Writes `release/out/<tag>/firmware/manifest.json`, the assets to
+   `release/out/<tag>/assets/` and `release/out/<tag>/notes.md`.
+6. In a worktree of the `firmware` branch (`release/firmware-worktree`,
+   created as an orphan branch the first time) commits `<tag>/`, then
+   commits `latest.json` pointing at that first commit.
+7. Prints, and does not run, the commands to publish:
+
+   ```bash
+   gh release create <tag> --repo <repo> --title "Ratspeak LoRa <tag>" \
+       --notes-file release/out/<tag>/notes.md release/out/<tag>/assets/*
+   git push origin firmware
+   ```
+
+   Run them in that order: the release assets exist before `latest.json`
+   points the site at them.
+
+Artifacts that are missing (no APK, no Mac app) are listed and left out.
+To roll back, revert the last `latest.json` commit on `firmware` and push.
+
+## Docker
+
+The image is optional (the recommended deploy needs no container):
+
+```bash
+make docker-build                  # ratspeak-site:local
+make docker-run                    # http://127.0.0.1:8081 (SITE_PORT=8082 make docker-run)
+make docker-save                   # linux/amd64 image into release/ratspeak-site-image.tar
+```
+
+nginx runs as a non-root user on port 8080 inside, with the same headers as
+the host config: CSP (`connect-src` limited to the site and
+raw.githubusercontent.com), `Permissions-Policy: serial=(self)`, immutable
+caching for `/assets/`, `no-cache` and an SPA fallback for the rest. Bind it
+to 127.0.0.1 only; the host's nginx terminates TLS.
+
+## Deploy
+
+The site runs on tema-slalom's server under its own domain. tema-slalom's
+Ansible nginx role already installed nginx and certbot, the ACME webroot
+`/var/www/letsencrypt` and a certbot renewal hook. This repo's Ansible
+(`infra/ansible`, role `ratspeak_site`) adds only the site's own pieces:
+
+- `/etc/nginx/sites-available/zz-ratspeak-site` and its link in
+  `sites-enabled` (named to sort after `tema-slalom`, so tema-slalom keeps
+  answering requests for unknown host names, as now);
+- a Let's Encrypt certificate for `rns.trifonovtema.ru`;
+- **static mode (recommended)**: the build in
+  `/var/www/ratspeak-site/releases/<content-hash>/`, `current` pointing at
+  it, the last 3 builds kept;
+- **container mode**: the image loaded from `make docker-save`, compose
+  project `ratspeak-site` in `/opt/ratspeak-site`, on
+  `127.0.0.1:8081`.
+
+It never touches tema-slalom's nginx files, certificate, containers or
+compose project; it stops if another enabled site already serves the
+domain, or if another container uses the port; and it runs `nginx -t`
+before reloading, rolling the site file back if the test fails.
+
+### First time
+
+1. **DNS**: an `A` record for `rns.trifonovtema.ru` to the server's IPv4
+   address. No `AAAA`: the server's nginx (tema-slalom's config and this
+   one) listens on IPv4 only, so IPv6 clients would fail.
+2. **Vault** with the server and e-mail (gitignored; the repo is public):
+
+   ```bash
+   cd infra/ansible/inventories/prod/group_vars/prod
+   cp vault.example.yml vault.yml     # host (IP or ssh alias), deploy user, e-mail
+   ansible-vault encrypt vault.yml
+   ```
+
+3. **Certificate**: `make deploy-cert` writes the HTTP site (ACME location),
+   runs
+
+   ```bash
+   certbot certonly --webroot -w /var/www/letsencrypt -d rns.trifonovtema.ru \
+       --cert-name rns.trifonovtema.ru --agree-tos --email <vault e-mail> \
+       --non-interactive --deploy-hook "systemctl reload nginx"
+   ```
+
+   and switches the site to HTTPS (HTTP redirects there).
+
+4. **Site**: `make deploy-check` (dry run with diffs), then `make deploy`.
+
+By hand instead of Ansible: copy the rendered
+`infra/ansible/roles/ratspeak_site/templates/site.conf.j2` to
+`/etc/nginx/sites-available/zz-ratspeak-site`, `ln -s` it into
+`sites-enabled`, run the certbot command above, `nginx -t`, then
+`systemctl reload nginx`; copy `dist/` into
+`/var/www/ratspeak-site/releases/<id>/` and
+`ln -sfn releases/<id> /var/www/ratspeak-site/current`.
+
+### Updates
+
+- **New firmware or apps**: `make release`, then the printed `gh release
+create` and `git push origin firmware`. The server needs no deploy: the
+  site reads `latest.json` from GitHub.
+- **Site changes**: `make deploy` (builds first). Container mode:
+  `make docker-save` first and set `ratspeak_site_mode: container` in
+  `infra/ansible/inventories/prod/group_vars/prod/main.yml`.
+- `ANSIBLE_ARGS="--tags site"` deploys only the files;
+  `--tags nginx` only the nginx site.
+
+Ansible (`ansible-core`, builtin modules only) must be installed on the
+machine you deploy from; `make deploy-syntax` checks the playbook.
+
+## Make targets
+
+| Target               | What it does                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `make help`          | List of targets (the default)                                                               |
+| `make install`       | `pnpm install`                                                                              |
+| `make dev`           | Dev server on :5173 with the release from `release/out`                                     |
+| `make dev-mock`      | Dev server with the fixture release and a simulated board                                   |
+| `make lint`          | ESLint, Prettier check, TypeScript                                                          |
+| `make fmt`           | Prettier and ESLint fixes                                                                   |
+| `make test`          | Unit tests (vitest); `make test-watch`, `make coverage`                                     |
+| `make e2e`           | Playwright e2e in Chromium (`make e2e-install` first; `make e2e-ui` for the UI)             |
+| `make build`         | Production build into `dist/` (`make build-e2e`: the e2e build)                             |
+| `make preview`       | Serve `dist/` on :4173                                                                      |
+| `make check`         | lint, test, e2e and build: run before every push                                            |
+| `make release`       | Stage a release, commit firmware to the local `firmware` branch, print the publish commands |
+| `make docker-build`  | Build the nginx image                                                                       |
+| `make docker-run`    | Run it on `127.0.0.1:$SITE_PORT` (8081)                                                     |
+| `make docker-save`   | Save a linux/amd64 image for the container deploy                                           |
+| `make deploy-syntax` | `ansible-playbook --syntax-check`                                                           |
+| `make deploy-check`  | Build, then the deploy with `--check --diff`                                                |
+| `make deploy`        | Build, then deploy                                                                          |
+| `make deploy-cert`   | Only the nginx site and the certificate                                                     |
+| `make clean`         | Remove build and test output                                                                |
+
+## Flashing, step by step
+
+What the Flash page does, mapped to the firmware fork's tools
+(`ratspeak/tools/flash.sh` in rnode-urns):
+
+| Step               | Update firmware                                                                                | Fresh install                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Download and check | every image against its SHA-256; the app's embedded hash                                       | same                                                 |
+| Connect            | esptool-js resets the ESP32-S3 into its ROM bootloader (`default_reset`); refuses another chip | same                                                 |
+| Erase              | –                                                                                              | `erase_flash` (EEPROM, settings, pairings, identity) |
+| Write              | bootloader 0x0, partitions 0x8000, boot_app0 0xe000, app 0x10000, compressed, MD5-verified     | same                                                 |
+| Restart            | hard reset; waits for the board to come back on USB (it may ask to pick the port again)        | same                                                 |
+| Device info        | read with KISS `ROM_READ`; written only if missing                                             | written (erase removed it)                           |
+| Firmware hash      | `CMD_FW_HASH`, restart, read back the stored and running hashes                                | same                                                 |
+
+"Update" writes all four images, as `make rs-flash` does (not only the
+app): boot_app0 sets the board to boot app0, and the NVS with settings and
+Bluetooth bonds is untouched.
+
+The KISS part never toggles DTR or RTS. Board tools on the same page store
+the running firmware's hash (`make rs-hash`) and apply the standard radio
+settings, 868.825 MHz / 125 kHz / SF7 / CR 4/7 / 14 dBm, then `CONF_SAVE`
+and reset (`make rs-radio`), refusing to save if the radio does not start.
+
+**Device info without a signature.** `rnodeconf -r` signs the device-info
+block with a private key on the flashing computer. A public web page cannot
+hold such a key, so the site writes the same block (product 0xC3, model
+0xC8, hardware revision 1, a random serial, the time, the MD5 checksum and
+the lock byte) **unsigned**. The firmware's start-up check (`hw_ready`)
+reads the block and its checksum, not the signature; the signature only
+decides whether rnodeconf calls the device verified and whether the
+display shows the signed-device logo.
+
+## Testing on a real board
+
+1. In rnode-urns: `make rs-build` (so the build matches HEAD).
+2. Here: `make release`, then `make dev`.
+3. Chrome or Edge on the computer with the board: open
+   `http://localhost:5173/flash`.
+4. **Update**: choose "Update firmware", "Connect and flash", pick the
+   board's port. Expect all steps done, then pair from the app as before
+   (pairings kept). `make rs-log PORT=...` in rnode-urns should show the
+   radio up (no `hw=0`).
+5. **Fresh install**: choose it, confirm the dialog. Expect "got a new
+   one" (device info written). Delete the old pairing on the phone, pair
+   again with the code on the board's display; the app's RNode interface
+   should come online at 14 dBm.
+6. **Board tools**: "Apply standard settings" (board restarts), "Store
+   firmware hash" (board restarts, no error).
+7. **Errors**: connect the Ratspeak app over Bluetooth and flash: expect
+   the "does not answer over USB" message after writing; disconnect the
+   app and use "Store firmware hash". Pull the cable mid-write: expect
+   "disconnected", then flash again.
+
+## Licenses
+
+- The **firmware** is GPLv3 (RNode firmware, URNS and this fork's changes).
+  Every release carries `rnode-urns-<sha>-source.tar.gz`, the source of the
+  exact commit built, linked on the Downloads page and in the manifest.
+- **Ratspeak** is under the Reticulum License (Copyright (c) 2026 Ratspeak
+  LLC). Its notice must accompany every copy: each release carries
+  `Ratspeak-LICENSE.txt` and the Downloads page links it and summarises its
+  terms (no use in systems meant to harm people, no use for AI or
+  machine-learning training data).
+- This site's own code has no license file yet (see the open questions in
+  the handover).
+
+## Layout
+
+Feature-Sliced Design, enforced by ESLint (`eslint.config.js`): a layer
+imports only layers below it, and another slice only through its
+`index.ts`.
+
+```
+src/
+  app/        entry, router, providers (devices: Web Serial + esptool-js, or the simulated board)
+  pages/      Home, Flash, Downloads, Help, NotFound (lazy)
+  widgets/    AppHeader, AppFooter, FlashWizard
+  features/   FlashFirmware (plan, runner, state, UI), BoardTools, SwitchLanguage
+  entities/   Release (manifest, latest.json, verified downloads), RnodeBoard (KISS commands, device info, radio, board session)
+  shared/     config (env, i18n with en/ru, routes), lib (kiss, md5, serial, esptool, fakeBoard, browser support), ui (shadcn)
+config/       Vite plugin serving release/out and the e2e fixtures
+e2e/          Playwright specs and the fixture release
+scripts/      release.sh, ensure_playwright_browsers.sh
+docker/       nginx config for the image
+infra/ansible deploy next to tema-slalom
+```
