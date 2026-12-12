@@ -1,0 +1,30 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+node_modules
+dist
+dist-e2e
+dist-ssr
+coverage
+*.local
+.env.local
+.env.*.local
+
+# Playwright: browsers, reports, traces
+.playwright
+test-results
+playwright-report
+
+# Release staging (scripts/release.sh): binaries never go into git
+release/out
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.sw?

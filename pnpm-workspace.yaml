@@ -1,0 +1,5 @@
+# pnpm 11 runs no dependency build scripts unless listed here. esbuild's
+# postinstall only checks its platform binary; Vite works without it, but
+# allowing it keeps installs quiet and identical in Docker.
+allowBuilds:
+  esbuild: true

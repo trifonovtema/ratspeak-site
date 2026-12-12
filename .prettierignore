@@ -1,0 +1,13 @@
+# Build output and generated files
+dist
+dist-e2e
+coverage
+test-results
+playwright-report
+pnpm-lock.yaml
+
+# Playwright browsers
+.playwright
+
+# Staged release artifacts
+release/out
