@@ -1,1 +1,314 @@
-export const en = {} as const;
+export const en = {
+  app: {
+    name: "Ratspeak LoRa",
+    skipToContent: "Skip to content",
+    nav: {
+      label: "Main",
+      home: "Home",
+      flash: "Flash a board",
+      downloads: "Downloads",
+      help: "Help",
+    },
+    language: {
+      label: "Language",
+      en: "English",
+      ru: "Русский",
+    },
+  },
+  footer: {
+    unofficial:
+      "An unofficial build based on Reticulum, Ratspeak and URNS. It is not made or endorsed by those projects.",
+    licenses:
+      "The firmware is GPLv3 (source on the Downloads page); Ratspeak is under the Reticulum License.",
+  },
+  common: {
+    loading: "Loading…",
+    version: "Version {{version}}",
+    released: "Released {{date}}",
+    size: "Size",
+    sha256: "SHA-256",
+    download: "Download",
+    retry: "Try again",
+    releaseMissing:
+      "Nothing has been published yet. Come back once the first release is out.",
+    releaseError: "Could not load the release information: {{message}}",
+    debugBuild: "test build",
+  },
+  home: {
+    title: "Messages over LoRa radio, no internet needed",
+    lead: "Ratspeak is a messenger built on Reticulum. With a small Heltec V4 radio board it talks over LoRa: kilometres of range, no mobile network, no internet, no servers.",
+    unofficial:
+      "This site offers an unofficial build: the Ratspeak app and the URNS board firmware with changes for Heltec V4 boards. It is not the official Reticulum, Ratspeak or URNS project.",
+    ctaFlash: "Flash a board",
+    ctaDownloads: "Get the app",
+    howTitle: "How it works",
+    how: {
+      board: {
+        title: "A board for each person",
+        text: "Every phone or computer connects by Bluetooth to its own Heltec WiFi LoRa 32 V4 board.",
+      },
+      relay: {
+        title: "Boards relay for each other",
+        text: "The boards talk over LoRa and keep passing on other people's messages, even when their own phone is away.",
+      },
+      offline: {
+        title: "Text and voice messages",
+        text: "About 3.9 kbit/s on air: enough for text and short voice messages, not for live calls.",
+      },
+    },
+    stepsTitle: "Get started",
+    steps: {
+      flash:
+        "Flash the firmware onto the board from this site (Chrome or Edge on a computer).",
+      app: "Install the app on your Android phone or Mac.",
+      pair: "In the app, add an RNode interface, pick the board and type the code it shows.",
+    },
+  },
+  flash: {
+    title: "Flash a Heltec V4 board",
+    lead: "Install or update the Ratspeak firmware on a Heltec WiFi LoRa 32 V4 straight from the browser, over a USB cable.",
+    release: {
+      title: "Firmware",
+      details:
+        "Firmware {{version}} from commit {{commit}}, release {{release}}",
+      noFirmware: "This release has no firmware.",
+    },
+    support: {
+      title: "This browser cannot flash boards",
+      insecureContext:
+        "The page is not opened over HTTPS. Browsers only allow USB access on secure pages: open the https:// address of this site.",
+      mobile:
+        "Flashing needs a computer: phones and tablets cannot reach a board over USB from the browser. Open this page in Chrome or Edge on Windows, macOS or Linux.",
+      noWebSerial:
+        "Flashing uses Web Serial, which only Chrome, Edge and other Chromium browsers on a computer have. Open this page in Chrome or Edge.",
+      browser: {
+        firefox: "Firefox does not support Web Serial.",
+        safari: "Safari does not support Web Serial.",
+        chromium:
+          "Web Serial is turned off in this browser, or it is too old: update it or try Chrome.",
+        other: "This browser does not support Web Serial.",
+      },
+    },
+    before: {
+      title: "Before you start",
+      cable: "Use a USB cable that carries data (some only charge).",
+      app: "Disconnect the Ratspeak app from the board, or turn Bluetooth off on the phone: while an app is connected the board ignores USB.",
+      programs:
+        "Close other programs that use the board's port (Arduino IDE, serial monitors, esptool).",
+      picker:
+        "When the browser asks, pick the board's port: usually “USB JTAG/serial debug unit” or “Heltec”.",
+    },
+    mode: {
+      title: "What to do",
+      legend: "Flashing mode",
+      update: {
+        title: "Update firmware",
+        badge: "Recommended",
+        text: "Writes the new firmware over the old one. The board keeps its settings, its Bluetooth pairings, its node identity and messages.",
+      },
+      fresh: {
+        title: "Fresh install",
+        text: "Erases the whole board first, then installs the firmware. For a new board, a board that ran other firmware, or one that does not work.",
+        warning:
+          "Erases everything on the board: settings, Bluetooth pairings (pair every phone and computer again), the node's identity and its messages.",
+      },
+    },
+    start: "Connect and flash",
+    startAgain: "Flash again",
+    confirmFresh: {
+      title: "Erase the board completely?",
+      text: "A fresh install deletes the board's settings, Bluetooth pairings, node identity and messages. This cannot be undone.",
+      confirm: "Erase and install",
+      cancel: "Cancel",
+    },
+    steps: {
+      title: "Progress",
+      download: "Download and check the files",
+      connect: "Connect to the board's bootloader",
+      erase: "Erase the flash",
+      write: "Write the firmware",
+      restart: "Wait for the board to start",
+      deviceInfo: "Check the device info",
+      firmwareHash: "Store the firmware hash and restart",
+      status: {
+        pending: "waiting",
+        active: "in progress",
+        done: "done",
+      },
+    },
+    imageProgress: "{{name}} at {{offset}}: {{percent}} %",
+    keepOpen: "Keep this page open and the board plugged in until it finishes.",
+    portAgain: {
+      title: "The board did not come back on its own",
+      text: "It restarted and its USB port changed. Pick the board's port again to continue.",
+      pick: "Pick the port again",
+      cancel: "Stop",
+    },
+    done: {
+      title: "Done: the board runs the new firmware",
+      deviceInfoWritten:
+        "The board had no device info, so it got a new one (without rnodeconf's signature; the board works the same).",
+      next: "Now pair it in the Ratspeak app: add an RNode interface, pick the board (named “RNode XXXX”) and type the six-digit code the board shows.",
+      freshNext:
+        "After a fresh install, delete the old pairing for this board on your phone or Mac before pairing again.",
+    },
+    failed: {
+      title: "Flashing stopped",
+      details: "Technical details",
+      boardSafe:
+        "The board cannot be bricked this way: its bootloader is in ROM. Fix the cause and flash again.",
+    },
+    errors: {
+      downloadFailed:
+        "The firmware files could not be downloaded. Check the internet connection and try again.",
+      fileCorrupt:
+        "A downloaded file does not match the published checksum, so nothing was written. Reload the page and try again; if it keeps happening, report it.",
+      portBusy:
+        "The port could not be opened: another program is using it. Close the Arduino IDE, serial monitors or another browser tab using the board, then try again.",
+      bootloaderUnreachable:
+        "The board did not answer the flasher. Put it into download mode: hold BOOT, press and release RST, release BOOT. Then try again. A charge-only cable gives the same error.",
+      wrongChip:
+        "This board has a {{chip}} chip, not the ESP32-S3 of a Heltec V4. Nothing was written.",
+      disconnected:
+        "The board was disconnected while working. Check the cable, plug the board in again and flash again.",
+      portLost:
+        "The board's port did not come back after the restart. Unplug the board, plug it in again and flash again.",
+      boardSilent:
+        "The firmware was written, but the board does not answer over USB. If the Ratspeak app is connected to it over Bluetooth, disconnect it (or turn Bluetooth off on the phone), then use “Store firmware hash” below.",
+      deviceInfoLocked:
+        "The board's device info is damaged and locked, so an update cannot fix it. Use “Fresh install”.",
+      deviceInfoWriteFailed:
+        "The device info could not be written. Unplug the board, plug it in again and do a fresh install.",
+      firmwareMismatch:
+        "After writing, the board reports running different firmware. Try a fresh install.",
+      hashNotKept:
+        "The board did not keep the firmware hash. Disconnect any app from it and use “Store firmware hash” below.",
+      unknown: "Something unexpected went wrong.",
+    },
+  },
+  tools: {
+    title: "Board tools",
+    lead: "For a board that already runs this firmware. Disconnect the Ratspeak app from the board first.",
+    hash: {
+      title: "Store firmware hash",
+      text: "If the board shows no radio (hw=0 in the debug trace) and the app reconnects every ~20 s, its firmware hash is missing. This stores the hash of the firmware it runs (make rs-hash).",
+      action: "Store firmware hash",
+      done: "Firmware hash stored; the board restarted with its checks passing.",
+    },
+    radio: {
+      title: "Standard radio settings",
+      text: "Saves the network's radio settings as the board's own and restarts it (make rs-radio). Every board and app must use the same settings, or they hear nothing.",
+      action: "Apply standard settings",
+      done: "Settings saved; the board restarted on them.",
+      radioOff:
+        "The radio did not start, so nothing was saved. Store the firmware hash first, then try again.",
+    },
+    settings: {
+      frequency: "Frequency",
+      bandwidth: "Bandwidth",
+      spreadingFactor: "Spreading factor",
+      codingRate: "Coding rate",
+      txPower: "TX power",
+    },
+    busy: "Working…",
+    errorPrefix: "Did not work:",
+  },
+  downloads: {
+    title: "Downloads",
+    lead: "The Ratspeak app for each device, and the firmware's source code.",
+    githubNote:
+      "Files are downloaded from this project's GitHub releases. Compare the SHA-256 if you want to be sure a file is intact.",
+    android: {
+      title: "Android",
+      button: "Download APK",
+      install:
+        "Open the downloaded file. Android asks to allow installing apps from this source (the browser or Files app): allow it in the dialog, or under Settings → Apps → Special app access → Install unknown apps.",
+      sideBySide:
+        "The app is called “Tema Ratspeak” and installs beside the official Ratspeak without touching its data.",
+    },
+    macos: {
+      title: "macOS",
+      button: "Download for Mac",
+      install:
+        "Unzip it and move “Tema Ratspeak” to Applications. The app is not signed by Apple, so macOS blocks the first start:",
+      gatekeeper: {
+        step1:
+          "Open the app once; macOS says it cannot be verified. Close the message.",
+        step2:
+          "Open System Settings → Privacy & Security, scroll down to “Tema Ratspeak was blocked” and click “Open Anyway”.",
+        step3: "Confirm with your password. From then on it opens normally.",
+      },
+      bluetooth:
+        "Allow Bluetooth access when asked: without it the app cannot reach a board.",
+      appleSilicon: "Built for Macs with Apple silicon (M1 or newer).",
+    },
+    ios: {
+      title: "iPhone",
+      status: "Coming via TestFlight",
+      text: "Apple does not allow installing an iPhone app from a website for anyone but the developer's own devices. Handing it out needs a paid Apple Developer Program membership (TestFlight or ad hoc), or, in the EU only, an alternative app marketplace. A TestFlight beta is planned; until then the iPhone app is not available here.",
+    },
+    missing: "Not part of this release.",
+    firmware: {
+      title: "Firmware source code",
+      text: "The board firmware is free software under the GNU GPL v3, based on RNode firmware and URNS. This is the complete source of exactly the build offered on the Flash page.",
+      button: "Download source",
+      commit: "Commit {{commit}}",
+    },
+    license: {
+      title: "License",
+      text: "Ratspeak is distributed under the Reticulum License. It allows free use, copying and changes, but forbids using the software in systems meant to harm people, and in creating AI or machine-learning training data. Its copyright and license notice must accompany every copy.",
+      button: "Read the license",
+    },
+  },
+  help: {
+    title: "Help",
+    lead: "Answers to common questions about flashing and using the boards.",
+    faq: {
+      browsers: {
+        q: "Which browsers can flash a board?",
+        a: "Chrome, Edge and other Chromium browsers on Windows, macOS or Linux, over HTTPS. Firefox and Safari have no Web Serial, and phones cannot flash boards from the browser.",
+      },
+      modes: {
+        q: "Update or fresh install?",
+        a: "Update for a board that already runs this firmware: it keeps settings, Bluetooth pairings, the node identity and messages. Fresh install for a new board, a board that ran other firmware (Meshtastic, stock RNode) or one that misbehaves: it erases everything first.",
+      },
+      bootMode: {
+        q: "The flasher cannot connect to the board",
+        a: "Use a data cable, close other programs that use the port, then put the board into download mode: hold BOOT, press and release RST, release BOOT, and try again. After many restarts in a row the board's USB can stop answering: unplug and replug it.",
+      },
+      silent: {
+        q: "The board does not answer after flashing",
+        a: "While the Ratspeak app is connected to the board over Bluetooth, the board ignores USB. Disconnect the app or turn Bluetooth off on the phone, then use “Store firmware hash” on the Flash page.",
+      },
+      hash: {
+        q: "What is the firmware hash?",
+        a: "At every start the firmware checks itself against a hash stored on the board. Without the right hash the board runs no radio and the app keeps reconnecting about every 20 seconds. The flasher stores it automatically; “Store firmware hash” repairs it.",
+      },
+      deviceInfo: {
+        q: "Why “without rnodeconf's signature”?",
+        a: "A fresh board needs a device-info block (product, model, checksum). The command-line tools also sign it with a private key kept on the flashing computer; a key like that cannot be put into a public web page. The firmware's start-up checks do not need the signature, so the site writes the block unsigned. The only visible difference: rnodeconf reports the device as unverified, and the display shows the plain logo.",
+      },
+      radio: {
+        q: "Which radio settings does the network use?",
+        a: "868.825 MHz, 125 kHz bandwidth, spreading factor 7, coding rate 4/7, 14 dBm (25 mW). The firmware and the app start with these; every board and app must use the same ones.",
+      },
+      legal: {
+        q: "Is this legal to use?",
+        a: "In the EU the 868.7–869.2 MHz band allows 25 mW and 0.1 % of the time on air. Rules differ between countries: check yours. The node announces itself every 20 minutes to stay within the limit.",
+      },
+      pairing: {
+        q: "How do I pair the app with the board?",
+        a: "In Ratspeak: Interfaces → add an RNode → pick the board (“RNode XXXX”) → type the six-digit code the board shows. A board serves one app at a time.",
+      },
+      privacy: {
+        q: "Does this site send anything from my computer?",
+        a: "No. The firmware files are downloaded from GitHub and checked against their SHA-256; flashing happens between your browser and the board. The site has no accounts, analytics or server-side code.",
+      },
+    },
+  },
+  notFound: {
+    title: "Page not found",
+    text: "There is nothing at this address.",
+    home: "Go to the home page",
+  },
+} as const;

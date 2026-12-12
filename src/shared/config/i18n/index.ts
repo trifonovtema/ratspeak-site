@@ -19,6 +19,11 @@ export const resources = {
   ru: { translation: ru },
 } as const;
 
+/** Keeps <html lang> in step, for screen readers and hyphenation. */
+i18n.on("languageChanged", (language) => {
+  if (typeof document !== "undefined") document.documentElement.lang = language;
+});
+
 /** Starts i18next with every string bundled (two small languages). */
 export const initI18n = (language: Language) =>
   i18n.use(initReactI18next).init({
