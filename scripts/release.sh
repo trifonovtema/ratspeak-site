@@ -17,7 +17,9 @@
 #   APP_DIR          the Ratspeak checkout the apps were built in ($RATSPEAK_ROOT/Ratspeak;
 #                    a worktree of another branch works); version, commit, macOS
 #                    bundle and LICENSE all come from it
-#   APP_COMMIT       Ratspeak commit the apps were built from (HEAD of APP_DIR)
+#   APP_COMMIT       Ratspeak commit the apps were built from, 7-40 lowercase hex
+#                    (HEAD of APP_DIR; given, it is recorded as is: no branch,
+#                    no check for local changes)
 #   APK              Android package   ($RATSPEAK_ROOT/dist/Tema-Ratspeak-<version>.apk,
 #                                       else the debug APK)
 #   MAC_APP          macOS app bundle  (release bundle, else the debug bundle)
@@ -55,6 +57,8 @@ size() { stat -f %z "$1" 2>/dev/null || stat -c %s "$1"; }
 [[ $TAG =~ ^v[0-9A-Za-z._-]+$ ]] || die "TAG must look like v2026.12.13 (got $TAG)"
 [[ $GITHUB_REPO =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "GITHUB_REPO must be owner/name"
 command -v python3 >/dev/null || die "python3 is needed to write the manifest"
+[[ -z ${APP_COMMIT:-} || $APP_COMMIT =~ ^[0-9a-f]{7,40}$ ]] \
+  || die "APP_COMMIT must be a commit id, 7-40 lowercase hex digits (got $APP_COMMIT)"
 
 # A tag is released once: the server caches /firmware/<tag>/ for good and
 # refuses to overwrite it. Checked before anything is deleted or written,
@@ -132,8 +136,10 @@ APP_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["v
 
 # The binaries carry no commit id: record the checkout they were built in.
 # Uncommitted changes are noted (in the manifest and the notes), not refused:
-# the Ratspeak sources are not part of this release.
+# the Ratspeak sources are not part of this release. A given APP_COMMIT is
+# recorded as is: the checkout's branch and local changes say nothing about it.
 APP_DIRTY=false
+APP_BRANCH=
 if [[ -z ${APP_COMMIT:-} ]]; then
   APP_COMMIT=$(git -C "$APP_DIR" rev-parse HEAD 2>/dev/null) \
     || die "$APP_DIR is not a git checkout: set APP_COMMIT=<sha> to the Ratspeak commit the apps were built from"
@@ -141,9 +147,9 @@ if [[ -z ${APP_COMMIT:-} ]]; then
     APP_DIRTY=true
     echo "release: warning: $APP_DIR has uncommitted changes; recorded as $APP_COMMIT plus local changes" >&2
   fi
+  APP_BRANCH=$(git -C "$APP_DIR" branch --show-current 2>/dev/null || true)
 fi
 APP_SHORT=${APP_COMMIT:0:12}
-APP_BRANCH=$(git -C "$APP_DIR" branch --show-current 2>/dev/null || true)
 note "Ratspeak $APP_VERSION from $APP_DIR at $APP_SHORT${APP_BRANCH:+ ($APP_BRANCH)}$([[ $APP_DIRTY == true ]] && echo ', with uncommitted changes')"
 
 APK_VARIANT=release
