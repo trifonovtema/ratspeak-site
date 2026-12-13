@@ -70,10 +70,10 @@ const ToolResult = ({
 
 export const BoardToolsPanel = () => {
   const { t, i18n } = useTranslation();
-  const { state, blocked, connected, run } = useBoardTool();
+  const { state, blocked, connected, silent, run } = useBoardTool();
   const radio = formatRadio(STANDARD_RADIO, i18n.language);
   const busy = state.status === "busy";
-  const disabled = busy || blocked || !connected;
+  const disabled = busy || blocked || !connected || silent;
   const radioRows = [
     [
       t("tools.settings.frequency"),
@@ -107,6 +107,14 @@ export const BoardToolsPanel = () => {
             data-testid="tools-connect-first"
           >
             {t("tools.connectFirst")}
+          </p>
+        )}
+        {silent && !busy && !blocked && (
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="tools-no-answer"
+          >
+            {t("tools.noAnswer")}
           </p>
         )}
         {blocked && (

@@ -368,7 +368,8 @@ What step 2 does, mapped to the firmware fork's tools
 app): boot_app0 sets the board to boot app0, and the NVS with settings and
 Bluetooth bonds is untouched.
 
-The KISS part never toggles DTR or RTS. Board tools on the same page store
+The KISS part never toggles DTR or RTS. Board tools on the same page (only
+for a board that answered in step 1) store
 the running firmware's hash (`make rs-hash`) and apply the standard radio
 settings, 868.825 MHz / 125 kHz / SF7 / CR 4/7 / 14 dBm, then `CONF_SAVE`
 and reset (`make rs-radio`), refusing to save if the radio does not start.

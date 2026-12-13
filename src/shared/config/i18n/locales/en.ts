@@ -280,6 +280,8 @@ export const en = {
     title: "Board tools",
     lead: "For a board that already runs this firmware. Disconnect the Ratspeak app from the board first.",
     connectFirst: "Connect the board first (step 1).",
+    noAnswer:
+      "The board does not answer over USB, so the tools cannot work on it. See step 1: disconnect the app, or flash a blank board first.",
     hash: {
       title: "Store firmware hash",
       text: "If the app connects to the board but keeps reconnecting about every 20 seconds and no messages go over the radio, the board is probably missing its firmware check. This repairs it for the firmware the board runs now, then restarts the board.",

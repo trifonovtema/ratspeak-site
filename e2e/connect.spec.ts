@@ -95,6 +95,11 @@ test("a blank board does not answer and is still flashed, fresh", async ({
   await connectBoard(page);
   await expect(card(page)).toHaveAttribute("data-answered", "false");
   await expect(card(page)).toContainText("never answers: that is fine");
+  // The tools talk to the running firmware: nothing to do on a blank board.
+  await expect(page.getByTestId("tools-no-answer")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Store firmware hash" }),
+  ).toBeDisabled();
   await expect(recommendation(page)).toHaveAttribute("data-mode", "fresh");
   await expect(recommendation(page)).toHaveAttribute("data-reason", "noAnswer");
   await expect(
@@ -128,6 +133,9 @@ test("a board held by the app over Bluetooth is explained, and checked again", a
   await connectBoard(page);
   await expect(card(page)).toHaveAttribute("data-answered", "false");
   await expect(card(page)).toContainText("disconnect the app");
+  await expect(
+    page.getByRole("button", { name: "Apply standard settings" }),
+  ).toBeDisabled();
 
   // The user disconnects the app; the board answers USB again.
   await page.evaluate(() => {
@@ -137,6 +145,10 @@ test("a board held by the app over Bluetooth is explained, and checked again", a
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(card(page)).toHaveAttribute("data-answered", "true");
   await expect(recommendation(page)).toHaveAttribute("data-mode", "update");
+  await expect(page.getByTestId("tools-no-answer")).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Apply standard settings" }),
+  ).toBeEnabled();
 });
 
 test("another board model is not flashed without asking twice", async ({

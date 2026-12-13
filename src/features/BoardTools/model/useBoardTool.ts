@@ -47,10 +47,12 @@ export const useBoardTool = () => {
   const blocked = job !== null && state.status !== "busy";
 
   const connected = connection.state.status === "connected";
+  /** Connected, but the firmware did not answer (blank board, or an app holds it). */
+  const silent =
+    connection.state.status === "connected" && !connection.state.probe.answered;
 
-  /** On the board connected in step 1. */
   const run = async (tool: BoardTool) => {
-    if (!connected) return;
+    if (!connected || silent) return;
     const release = claim(BOARD_TOOL_JOB);
     if (!release) return;
     try {
@@ -104,5 +106,5 @@ export const useBoardTool = () => {
     return session.currentPort;
   };
 
-  return { state, blocked, connected, run };
+  return { state, blocked, connected, silent, run };
 };
