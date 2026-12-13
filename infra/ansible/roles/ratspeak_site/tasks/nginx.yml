@@ -28,6 +28,10 @@
         src: "/etc/nginx/sites-available/{{ ratspeak_site_nginx_name }}"
         dest: "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
         state: link
+        # In check mode the site file above is not written, so on a fresh
+        # server the link has no target yet; force lets the dry run report
+        # the link instead of failing. A real run never needs it.
+        force: "{{ ansible_check_mode }}"
       register: ratspeak_site_link
       notify: Reload nginx
 
@@ -35,6 +39,7 @@
       ansible.builtin.command: nginx -t
       changed_when: false
       when: ratspeak_site_conf.changed or ratspeak_site_link.changed
+      register: ratspeak_site_nginx_test
 
   rescue:
     - name: Put the previous site file back
@@ -59,8 +64,13 @@
     - name: Stop here
       ansible.builtin.fail:
         msg: >-
+          {% if ratspeak_site_nginx_test is defined and ratspeak_site_nginx_test is failed -%}
           nginx -t rejected the new site configuration; it was rolled back and
           nginx was not reloaded. See the output of "Test the nginx configuration".
+          {%- else -%}
+          "{{ ansible_failed_task.name }}" failed: {{ ansible_failed_result.msg | default('see its output above') }}.
+          The site file was rolled back and nginx was not reloaded.
+          {%- endif %}
 
 - name: Reload nginx now if the site changed
   ansible.builtin.meta: flush_handlers
