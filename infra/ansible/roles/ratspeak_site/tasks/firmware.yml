@@ -1,0 +1,134 @@
+---
+# Copies the release `make release` staged last from this machine to the
+# server, so the flasher and the download buttons never depend on GitHub
+# (slow or blocked from Russia). Every file is checked against the
+# manifest's SHA-256 before and after the upload; latest.json is written
+# last, in one rename, so visitors switch from one complete release to the
+# next. Older releases beyond ratspeak_site_keep_firmware are removed.
+
+- name: Look for a staged release
+  ansible.builtin.stat:
+    path: "{{ ratspeak_site_release_out }}/LATEST"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: ratspeak_site_staged
+
+- name: Require a staged release
+  ansible.builtin.assert:
+    that: ratspeak_site_staged.stat.exists
+    fail_msg: "No staged release in {{ ratspeak_site_release_out }}: run make release first."
+    quiet: true
+  when: ratspeak_site_require_firmware | bool
+
+- name: Upload the staged release
+  when: ratspeak_site_staged.stat.exists
+  block:
+    - name: Read the staged release
+      ansible.builtin.set_fact:
+        ratspeak_site_tag: "{{ ratspeak_site_tag_read }}"
+        ratspeak_site_manifest: "{{ lookup('ansible.builtin.file', ratspeak_site_release_out ~ '/' ~ ratspeak_site_tag_read ~ '/firmware/manifest.json') | from_json }}"
+      vars:
+        ratspeak_site_tag_read: "{{ lookup('ansible.builtin.file', ratspeak_site_release_out ~ '/LATEST') | trim }}"
+
+    - name: List the files to upload with their SHA-256
+      ansible.builtin.set_fact:
+        ratspeak_site_release_files: >-
+          {%- set out = ratspeak_site_release_out ~ '/' ~ ratspeak_site_tag -%}
+          {%- set items = [] -%}
+          {%- for file in (ratspeak_site_manifest.firmware.files if ratspeak_site_manifest.firmware else []) -%}
+          {%- set _ = items.append({'src': out ~ '/firmware/' ~ file.name, 'dest': 'firmware/' ~ ratspeak_site_tag ~ '/' ~ file.name, 'sha256': file.sha256}) -%}
+          {%- endfor -%}
+          {%- set assets = ratspeak_site_manifest.apps + ratspeak_site_manifest.notices
+              + ([ratspeak_site_manifest.firmware.source] if ratspeak_site_manifest.firmware else []) -%}
+          {%- for asset in assets if asset.url.startswith('/files/') -%}
+          {%- set _ = items.append({'src': out ~ '/assets/' ~ asset.name, 'dest': 'files/' ~ ratspeak_site_tag ~ '/' ~ asset.name, 'sha256': asset.sha256}) -%}
+          {%- endfor -%}
+          {{ items }}
+
+    - name: Check the staged files against the manifest
+      ansible.builtin.stat:
+        path: "{{ item.src }}"
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      become: false
+      run_once: true
+      loop: "{{ ratspeak_site_release_files }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      register: ratspeak_site_local_files
+      failed_when: not ratspeak_site_local_files.stat.exists or ratspeak_site_local_files.stat.checksum != item.sha256
+
+    - name: Create the release directories
+      ansible.builtin.file:
+        path: "{{ ratspeak_site_root }}/{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - ""
+        - firmware
+        - "firmware/{{ ratspeak_site_tag }}"
+        - files
+        - "files/{{ ratspeak_site_tag }}"
+
+    - name: Upload the firmware and downloads
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ ratspeak_site_root }}/{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ ratspeak_site_release_files }}"
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: Check the uploaded files against the manifest
+      ansible.builtin.stat:
+        path: "{{ ratspeak_site_root }}/{{ item.dest }}"
+        checksum_algorithm: sha256
+      loop: "{{ ratspeak_site_release_files }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      register: ratspeak_site_remote_files
+      failed_when: >-
+        not ansible_check_mode
+        and (not ratspeak_site_remote_files.stat.exists
+             or ratspeak_site_remote_files.stat.checksum != item.sha256)
+
+    - name: Upload the manifest
+      ansible.builtin.copy:
+        src: "{{ ratspeak_site_release_out }}/{{ ratspeak_site_tag }}/firmware/manifest.json"
+        dest: "{{ ratspeak_site_root }}/firmware/{{ ratspeak_site_tag }}/manifest.json"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Offer the release (latest.json, written last)
+      ansible.builtin.copy:
+        content: "{{ {'schema': 1, 'version': ratspeak_site_tag, 'manifest': ratspeak_site_tag ~ '/manifest.json'} | to_nice_json }}\n"
+        dest: "{{ ratspeak_site_root }}/firmware/latest.json"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: List the releases on the server
+      ansible.builtin.find:
+        paths:
+          - "{{ ratspeak_site_root }}/firmware"
+          - "{{ ratspeak_site_root }}/files"
+        file_type: directory
+      register: ratspeak_site_releases
+
+    - name: Remove releases beyond the newest ones kept
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: >-
+        {%- set tags = ratspeak_site_releases.files | sort(attribute='mtime', reverse=true)
+            | map(attribute='path') | map('basename') | unique
+            | reject('equalto', ratspeak_site_tag) | list -%}
+        {%- set old = tags[(ratspeak_site_keep_firmware | int - 1):] -%}
+        {{ ratspeak_site_releases.files | map(attribute='path')
+           | select('regex', '/(' ~ (old | map('regex_escape') | join('|') or '(?!)') ~ ')$') | list }}

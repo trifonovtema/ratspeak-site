@@ -17,7 +17,7 @@ ANSIBLE := cd $(ANSIBLE_DIR) && ANSIBLE_CONFIG=ansible.cfg ansible-playbook \
 .DEFAULT_GOAL := help
 .PHONY: help install dev dev-mock lint fmt test test-watch coverage e2e e2e-install e2e-ui \
 	build build-e2e preview check release docker-build docker-run docker-save \
-	deploy-syntax deploy-check deploy deploy-cert clean
+	deploy-syntax deploy-check deploy deploy-firmware deploy-cert clean
 
 help:
 	@echo "make install       dependencies (pnpm install)"
@@ -32,14 +32,15 @@ help:
 	@echo "make build         production build into dist/"
 	@echo "make preview       serve dist/ on http://localhost:4173"
 	@echo "make check         lint, test, e2e and build: run before every push"
-	@echo "make release       stage a release, commit firmware to the local firmware"
-	@echo "                   branch, print the gh/git push commands (runs nothing remote)"
+	@echo "make release       stage a release, commit it to the local firmware branch, print"
+	@echo "                   the deploy-firmware/gh/git push commands (runs nothing remote)"
 	@echo "make docker-build  build the nginx image $(IMAGE)"
 	@echo "make docker-run    run it on http://127.0.0.1:$(SITE_PORT) (SITE_PORT=...)"
 	@echo "make docker-save   $(DEPLOY_PLATFORM) image into $(IMAGE_ARCHIVE) (container deploy)"
 	@echo "make deploy-syntax ansible-playbook --syntax-check"
 	@echo "make deploy-check  dry run of the deploy with diffs (--check --diff)"
-	@echo "make deploy        build, then deploy the site and its nginx config to the server"
+	@echo "make deploy        build, then deploy the site, its nginx config and the staged release"
+	@echo "make deploy-firmware  copy only the staged release (make release) to the server"
 	@echo "make deploy-cert   first time: nginx site and Let's Encrypt certificate only"
 	@echo "make clean         remove build output (dist, dist-e2e, test reports)"
 
@@ -109,6 +110,9 @@ deploy-check: build
 
 deploy: build
 	$(ANSIBLE)
+
+deploy-firmware:
+	$(ANSIBLE) --tags firmware -e ratspeak_site_require_firmware=true
 
 deploy-cert:
 	$(ANSIBLE) --tags nginx,cert

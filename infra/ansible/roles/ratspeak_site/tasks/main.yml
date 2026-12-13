@@ -3,7 +3,8 @@
 # It owns exactly: its nginx site file and link (ratspeak_site_nginx_name),
 # its certificate (ratspeak_site_domain), ratspeak_site_root (static mode)
 # and ratspeak_site_container_dir + the "ratspeak-site" compose project
-# (container mode). It never edits tema-slalom's nginx files, certificate,
+# (container mode), and the releases under ratspeak_site_root/firmware and
+# /files (both modes). It never edits tema-slalom's nginx files, certificate,
 # containers or compose project, and reloads nginx only after `nginx -t`.
 
 - name: Check the server and the settings
@@ -19,6 +20,11 @@
   ansible.builtin.import_tasks: container.yml
   when: ratspeak_site_mode == "container"
   tags: [site]
+
+- name: Upload the staged release (firmware and downloads)
+  ansible.builtin.import_tasks: firmware.yml
+  when: ratspeak_site_deploy_firmware | bool
+  tags: [firmware]
 
 - name: Configure nginx for the site
   ansible.builtin.include_tasks:

@@ -31,5 +31,14 @@ ratspeak_site_container_dir: /opt/ratspeak-site
 ratspeak_site_image: ratspeak-site:local
 ratspeak_site_image_archive: "{{ playbook_dir }}/../../../release/ratspeak-site-image.tar"
 
-# Where the flasher fetches the firmware from (CSP connect-src).
-ratspeak_site_firmware_origin: https://raw.githubusercontent.com
+# Releases on the server, in both modes (host nginx serves them):
+#   <root>/firmware/latest.json, <root>/firmware/<tag>/ (manifest, images)
+#   <root>/files/<tag>/ (APK, macOS zip, firmware source, license)
+# Uploaded from the release `make release` staged last (release/out/LATEST).
+ratspeak_site_release_out: "{{ playbook_dir }}/../../../release/out"
+# make deploy uploads the staged release too when there is one;
+# make deploy-firmware requires one.
+ratspeak_site_deploy_firmware: true
+ratspeak_site_require_firmware: false
+# Releases kept on the server, the current one included.
+ratspeak_site_keep_firmware: 3
