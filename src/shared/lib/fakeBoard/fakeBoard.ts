@@ -58,6 +58,8 @@ export interface FakeBoardScenario {
   boardModel?: number;
   /** The radio settings in use at the start. */
   radio?: FakeRadio;
+  /** The cable is pulled when the board is asked DETECT (in the middle of Connect). */
+  unplugOnDetect?: boolean;
 }
 
 const CMD = {
@@ -68,6 +70,7 @@ const CMD = {
   CR: 0x05,
   RADIO_STATE: 0x06,
   DETECT: 0x08,
+  LEAVE: 0x0a,
   BOARD: 0x47,
   PLATFORM: 0x48,
   FW_VERSION: 0x50,
@@ -204,6 +207,8 @@ export class FakeBoard {
   erasedCount = 0;
   private shortRomReadsLeft: number;
   bootCount = 0;
+  /** A host said hello with DETECT and has not said CMD_LEAVE since (rns_link_state). */
+  hostLinked = false;
   /** How many times the site opened the port picker. */
   pickerCount = 0;
   /** Every KISS frame the host sent, for assertions. */
@@ -282,6 +287,7 @@ export class FakeBoard {
   restart() {
     this.bootCount += 1;
     this.booted = false;
+    this.hostLinked = false;
     const bootMs = this.scenario.bootMs ?? 300;
     if (this.scenario.reenumerate) {
       this.port.lose();
@@ -326,7 +332,17 @@ export class FakeBoard {
     const first = payload[0];
     switch (command) {
       case CMD.DETECT:
-        if (first === 0x73) this.reply(CMD.DETECT, [0x46]);
+        if (first === 0x73 && this.scenario.unplugOnDetect) {
+          this.port.lose();
+          break;
+        }
+        if (first === 0x73) {
+          this.hostLinked = true;
+          this.reply(CMD.DETECT, [0x46]);
+        }
+        break;
+      case CMD.LEAVE:
+        if (first === 0xff) this.hostLinked = false;
         break;
       case CMD.HASHES:
         if (first === 0x01) this.reply(CMD.HASHES, [1, ...this.targetHash]);

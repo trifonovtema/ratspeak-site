@@ -232,6 +232,8 @@ export const en = {
     unplugged: "The board was unplugged. Plug it in and connect again.",
     notBack:
       "The board did not come back on USB after restarting. Plug it in again and press Connect.",
+    probeFailed:
+      "The board stopped answering while the site asked it. Unplug it, plug it in again and press Connect.",
   },
   board: {
     model: "Board",

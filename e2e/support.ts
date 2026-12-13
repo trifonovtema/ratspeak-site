@@ -36,6 +36,7 @@ export const boardState = (page: Page) =>
       boots: board.bootCount,
       pickers: board.pickerCount,
       portOpen: board.port.isOpen,
+      hostLinked: board.hostLinked,
     };
   });
 

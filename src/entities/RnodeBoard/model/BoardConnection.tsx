@@ -18,7 +18,9 @@ import {
   type SerialPortLike,
 } from "@/shared/lib/serial";
 import { errorMessage } from "@/shared/lib/errors.ts";
+import { sleep } from "@/shared/lib/sleep.ts";
 
+import { leaveBoard } from "./boardLink.ts";
 import { BOARD_PORT_FILTERS } from "./boardSession.ts";
 import { probeBoard, type BoardProbe } from "./probe.ts";
 
@@ -30,7 +32,11 @@ export type BoardConnectionState =
   | { status: "connected"; probe: BoardProbe }
   /** A flash or a board tool has the port; `probe` is from before. */
   | { status: "inUse"; probe: BoardProbe | null }
-  | { status: "failed"; code: "portPicker" | "portBusy"; detail: string };
+  | {
+      status: "failed";
+      code: "portPicker" | "portBusy" | "probeFailed";
+      detail: string;
+    };
 
 export interface BoardConnection {
   state: BoardConnectionState;
@@ -38,7 +44,7 @@ export interface BoardConnection {
   connect: () => Promise<void>;
   /** Asks the connected board again (e.g. after disconnecting the app). */
   recheck: () => Promise<void>;
-  /** Closes the port: the board is free for other programs. */
+  /** Says goodbye to the firmware (CMD_LEAVE) and closes the port: the board is free for other programs. */
   disconnect: () => Promise<void>;
   /**
    * For a job holding the board (shared/lib/busy): closes the normal-mode
@@ -82,10 +88,13 @@ export const BoardConnectionProvider = ({
     if (mounted.current) setState(next);
   }, []);
 
-  const closeLink = useCallback(async () => {
+  /** `leave`: tell the firmware the host is gone first (not before esptool takes the port). */
+  const closeLink = useCallback(async (leave: boolean) => {
     const open = link.current;
     link.current = null;
-    await open?.close();
+    if (!open) return;
+    if (leave) await leaveBoard(open);
+    await open.close();
   }, []);
 
   /** Keeps `open` as the connection and notices when the cable goes. */
@@ -103,11 +112,31 @@ export const BoardConnectionProvider = ({
     [update],
   );
 
+  /**
+   * Asks the board about itself. Never throws: if the port goes away
+   * meanwhile (cable pulled, page left) it ends quietly, the rest of the
+   * provider has already said so; any other error is shown.
+   */
   const probe = useCallback(
     async (open: SerialLink, detectMs?: number) => {
       update({ status: "connecting" });
-      const result = await probeBoard(open, { ...options, detectMs });
-      if (link.current === open) update({ status: "connected", probe: result });
+      try {
+        const result = await probeBoard(open, { ...options, detectMs });
+        if (link.current === open)
+          update({ status: "connected", probe: result });
+      } catch (error) {
+        // A pulled cable fails the write before the read loop notices.
+        await Promise.race([open.ended, sleep(100)]);
+        if (link.current !== open || open.lost) return;
+        link.current = null;
+        port.current = null;
+        await open.close();
+        update({
+          status: "failed",
+          code: "probeFailed",
+          detail: errorMessage(error),
+        });
+      }
     },
     [options, update],
   );
@@ -132,7 +161,7 @@ export const BoardConnectionProvider = ({
         }
         return;
       }
-      await closeLink();
+      await closeLink(true);
       port.current = null;
       update({ status: "connecting" });
       let open: SerialLink;
@@ -166,7 +195,7 @@ export const BoardConnectionProvider = ({
   }, [claim, probe]);
 
   const disconnect = useCallback(async () => {
-    await closeLink();
+    await closeLink(true);
     port.current = null;
     update({ status: "idle" });
   }, [closeLink, update]);
@@ -175,7 +204,8 @@ export const BoardConnectionProvider = ({
     const chosen = port.current;
     if (!chosen) return null;
     const before = state.status === "connected" ? state.probe : null;
-    await closeLink();
+    // No CMD_LEAVE: esptool restarts the board into its bootloader anyway.
+    await closeLink(false);
     update({ status: "inUse", probe: before });
     return chosen;
   }, [closeLink, state, update]);
@@ -214,7 +244,7 @@ export const BoardConnectionProvider = ({
     mounted.current = true;
     return () => {
       mounted.current = false;
-      void closeLink();
+      void closeLink(true);
     };
   }, [closeLink]);
 

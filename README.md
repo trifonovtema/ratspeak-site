@@ -336,7 +336,10 @@ install. From the answers the page preselects and explains a mode:
 connection and hands the same port to esptool-js; the board tools use the
 connected board the same way. Afterwards the page opens the board again
 (it may come back as a new port after restarting) and refreshes the card.
-"Disconnect" closes the port; leaving the page does too. While the
+"Disconnect" closes the port; leaving the page does too. Both first send
+`CMD_LEAVE` (0x0A, 0xFF), as Ratspeak does when it detaches: `DETECT`
+marks a host as connected on the board and only that clears it. Handing
+the port to esptool sends nothing (the board restarts anyway). While the
 connect step, a flash or a board tool works with the board, the other
 buttons are disabled and leaving the page asks first.
 

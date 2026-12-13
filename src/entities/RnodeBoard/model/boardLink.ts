@@ -16,6 +16,7 @@ import {
   CMD_DETECT,
   CMD_FREQUENCY,
   CMD_FW_VERSION,
+  CMD_LEAVE,
   CMD_PLATFORM,
   CMD_SF,
   CMD_TXPOWER,
@@ -31,6 +32,7 @@ import {
   ERROR_EEPROM_LOCKED,
   HASH_RUNNING,
   HASH_TARGET,
+  LEAVE_BYTE,
   QUERY_BYTE,
   RADIO_ON,
   RESET_BYTE,
@@ -99,6 +101,20 @@ export const detectBoard = async (
     if (link.lost) return false;
   }
   return false;
+};
+
+/**
+ * Tells the firmware the host is gone. DETECT marks a host as connected
+ * (rns_link_state) and only CMD_LEAVE clears it, as Ratspeak does when it
+ * detaches. Best effort: a board that went away needs no goodbye.
+ */
+export const leaveBoard = async (link: SerialLink): Promise<void> => {
+  if (link.lost) return;
+  try {
+    await send(link, CMD_LEAVE, [LEAVE_BYTE]);
+  } catch {
+    // Port already gone.
+  }
 };
 
 const readHash = async (

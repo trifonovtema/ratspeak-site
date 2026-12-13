@@ -9,6 +9,7 @@ export const CMD_SF = 0x04;
 export const CMD_CR = 0x05;
 export const CMD_RADIO_STATE = 0x06;
 export const CMD_DETECT = 0x08;
+export const CMD_LEAVE = 0x0a;
 export const CMD_BOARD = 0x47;
 export const CMD_PLATFORM = 0x48;
 export const CMD_FW_VERSION = 0x50;
@@ -22,6 +23,8 @@ export const CMD_ERROR = 0x90;
 
 export const DETECT_REQ = 0x73;
 export const DETECT_RESP = 0x46;
+/** CMD_LEAVE's payload: the host is gone (clears the link state DETECT set). */
+export const LEAVE_BYTE = 0xff;
 export const RESET_BYTE = 0xf8;
 export const RADIO_ON = 0x01;
 export const ERROR_EEPROM_LOCKED = 0x03;

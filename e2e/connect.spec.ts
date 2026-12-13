@@ -139,6 +139,54 @@ test("a board held by the app over Bluetooth is explained, and checked again", a
   await expect(recommendation(page)).toHaveAttribute("data-mode", "update");
 });
 
+test("the board is told the site has gone when it lets go", async ({
+  page,
+}) => {
+  await useBoard(page);
+  await page.goto("/flash");
+  await connectBoard(page);
+  expect((await boardState(page)).hostLinked).toBe(true);
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByTestId("connect-step")).toHaveAttribute(
+    "data-status",
+    "idle",
+  );
+  expect(await boardState(page)).toMatchObject({
+    hostLinked: false,
+    portOpen: false,
+  });
+
+  // Leaving the page lets go the same way.
+  await connectBoard(page);
+  expect((await boardState(page)).hostLinked).toBe(true);
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Home" })
+    .click();
+  await expect
+    .poll(async () => (await boardState(page)).hostLinked)
+    .toBe(false);
+  expect((await boardState(page)).portOpen).toBe(false);
+});
+
+test("a cable pulled while connecting is told plainly, with no script error", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await useBoard(page, { unplugOnDetect: true });
+  await page.goto("/flash");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByTestId("connect-step")).toHaveAttribute(
+    "data-status",
+    "idle",
+  );
+  await expect(page.getByTestId("connect-step")).toContainText("unplugged");
+  // Give a stray promise time to surface.
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
+});
+
 test("the Russian page speaks of steps and the board", async ({ page }) => {
   await useBoard(page);
   await page.addInitScript(() =>

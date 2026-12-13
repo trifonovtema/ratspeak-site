@@ -85,11 +85,11 @@ export const ConnectStep = ({
         <Alert variant="destructive" data-testid="connect-failed">
           <AlertDescription>
             <p>
-              {t(
-                state.code === "portPicker"
-                  ? "flash.errors.portPicker"
-                  : "flash.errors.portBusy",
-              )}
+              {state.code === "portPicker"
+                ? t("flash.errors.portPicker")
+                : state.code === "portBusy"
+                  ? t("flash.errors.portBusy")
+                  : t("connect.probeFailed")}
             </p>
             <p className="font-mono text-xs">{state.detail}</p>
           </AlertDescription>
