@@ -53,6 +53,16 @@ size() { stat -f %z "$1" 2>/dev/null || stat -c %s "$1"; }
 [[ $GITHUB_REPO =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "GITHUB_REPO must be owner/name"
 command -v python3 >/dev/null || die "python3 is needed to write the manifest"
 
+# A tag is released once: the server caches /firmware/<tag>/ for good and
+# refuses to overwrite it. Checked before anything is deleted or written,
+# so a second run with the same TAG leaves the staged release as it was.
+for ref in refs/heads/firmware refs/remotes/origin/firmware; do
+  if git -C "$ROOT" cat-file -e "$ref:$TAG" 2>/dev/null; then
+    die "$TAG is already on the firmware branch ($ref): pick another TAG"
+  fi
+done
+[[ ! -e $WORKTREE/$TAG ]] || die "$WORKTREE/$TAG exists: $TAG was released already, pick another TAG"
+
 missing=() # bash 3.2 (macOS): read only behind a length check
 
 # --- Firmware -----------------------------------------------------------
@@ -261,7 +271,7 @@ EOF
 fi
 [[ $(git_wt branch --show-current) == firmware ]] || die "$WORKTREE is not on the firmware branch"
 [[ -z $(git_wt status --porcelain) ]] || die "$WORKTREE has uncommitted changes"
-[[ ! -e $WORKTREE/$TAG ]] || die "$TAG is already on the firmware branch: pick another TAG"
+[[ ! -e $WORKTREE/$TAG ]] || die "$TAG is already on the firmware branch: pick another TAG" # checked above too
 
 mkdir "$WORKTREE/$TAG"
 cp "$OUT/firmware/"* "$WORKTREE/$TAG/"

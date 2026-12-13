@@ -5,6 +5,10 @@
 # manifest's SHA-256 before and after the upload; latest.json is written
 # last, in one rename, so visitors switch from one complete release to the
 # next. Older releases beyond ratspeak_site_keep_firmware are removed.
+#
+# A <tag>/ directory is immutable (browsers cache it for a year): files
+# already there are never overwritten, so a tag restaged with other
+# content fails the checks below instead of replacing what visitors have.
 
 - name: Look for a staged release
   ansible.builtin.stat:
@@ -77,6 +81,7 @@
       ansible.builtin.copy:
         src: "{{ item.src }}"
         dest: "{{ ratspeak_site_root }}/{{ item.dest }}"
+        force: false
         owner: root
         group: root
         mode: "0644"
@@ -92,6 +97,8 @@
       loop_control:
         label: "{{ item.dest }}"
       register: ratspeak_site_remote_files
+      # A mismatch here after an upload that changed nothing means the
+      # server already has a different release under this tag: pick a new TAG.
       failed_when: >-
         not ansible_check_mode
         and (not ratspeak_site_remote_files.stat.exists
@@ -101,9 +108,29 @@
       ansible.builtin.copy:
         src: "{{ ratspeak_site_release_out }}/{{ ratspeak_site_tag }}/firmware/manifest.json"
         dest: "{{ ratspeak_site_root }}/firmware/{{ ratspeak_site_tag }}/manifest.json"
+        force: false
         owner: root
         group: root
         mode: "0644"
+
+    - name: Read the staged manifest's SHA-256
+      ansible.builtin.stat:
+        path: "{{ ratspeak_site_release_out }}/{{ ratspeak_site_tag }}/firmware/manifest.json"
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      become: false
+      run_once: true
+      register: ratspeak_site_local_manifest
+
+    - name: Check the manifest on the server is the staged one
+      ansible.builtin.stat:
+        path: "{{ ratspeak_site_root }}/firmware/{{ ratspeak_site_tag }}/manifest.json"
+        checksum_algorithm: sha256
+      register: ratspeak_site_remote_manifest
+      failed_when: >-
+        not ansible_check_mode
+        and (not ratspeak_site_remote_manifest.stat.exists
+             or ratspeak_site_remote_manifest.stat.checksum != ratspeak_site_local_manifest.stat.checksum)
 
     - name: Offer the release (latest.json, written last)
       ansible.builtin.copy:
