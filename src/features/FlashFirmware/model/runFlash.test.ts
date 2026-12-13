@@ -155,9 +155,8 @@ describe("runFlash", () => {
   });
 
   it("restarts a freshly installed board after its device info, so it checks the running hash", async () => {
-    const { events, state, hash } = await flash("fresh");
+    const { lines, state, hash } = await flash("fresh");
     expect(state.status).toBe("done");
-    const lines = events.flatMap((e) => (e.type === "log" ? [e.line] : []));
     const restartAt = lines.indexOf(
       "restarting so the board checks its new device info",
     );
