@@ -2,7 +2,11 @@ import { encodeKissFrame, type KissFrame } from "@/shared/lib/kiss.ts";
 import type { SerialLink } from "@/shared/lib/serial";
 import { sleep } from "@/shared/lib/sleep.ts";
 
-import { parseDeviceInfo, type DeviceInfo } from "./deviceInfo.ts";
+import {
+  EEPROM_RESERVED,
+  parseDeviceInfo,
+  type DeviceInfo,
+} from "./deviceInfo.ts";
 import {
   CMD_CONF_SAVE,
   CMD_DETECT,
@@ -118,13 +122,30 @@ export const readStoredFirmwareHash = (
 export const sendFirmwareHash = (link: SerialLink, digest: Uint8Array) =>
   send(link, CMD_FW_HASH, digest);
 
-/** The device-info block, or null when the board does not answer. */
+/**
+ * The device-info block, or null when the board gives no whole answer.
+ * Only a reply covering the whole reserved EEPROM area counts; a short one
+ * (a frame cut off on the way) is asked again once, then taken as no
+ * answer. Reading a short reply as "no device info" would make the site
+ * write device info to a board that has it and is locked.
+ */
 export const readDeviceInfo = async (
   link: SerialLink,
   options: LinkOptions = {},
 ): Promise<DeviceInfo | null> => {
-  const reply = await request(link, CMD_ROM_READ, [0x00], () => true, options);
-  return reply ? parseDeviceInfo(reply.payload) : null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const reply = await request(
+      link,
+      CMD_ROM_READ,
+      [0x00],
+      () => true,
+      options,
+    );
+    if (reply && reply.payload.length >= EEPROM_RESERVED)
+      return parseDeviceInfo(reply.payload);
+    if (!reply || link.lost) return null;
+  }
+  return null;
 };
 
 export class EepromLockedError extends Error {

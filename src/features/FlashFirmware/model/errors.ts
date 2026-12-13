@@ -77,8 +77,11 @@ export const classifyFlashError = (
     return { code: "bootloaderUnreachable", detail };
   if (error instanceof BoardError)
     return { code: BOARD_CODES[error.code], detail };
+  // The board refused the write because its block is locked although the
+  // read just before showed none: the read was wrong, not the board. Never
+  // advise a fresh install (it would wipe a healthy board) for this.
   if (error instanceof EepromLockedError)
-    return { code: "deviceInfoLocked", detail };
+    return { code: "deviceInfoWriteFailed", detail };
   const name = error instanceof Error ? error.name : "";
   const text = error instanceof Error ? error.message : String(error);
   if (

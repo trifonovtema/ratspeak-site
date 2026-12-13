@@ -22,7 +22,7 @@ describe("classifyFlashError", () => {
     [new BoardError("port-lost"), "portLost"],
     [new BoardError("hash-not-kept"), "hashNotKept"],
     [new BoardError("firmware-mismatch"), "firmwareMismatch"],
-    [new EepromLockedError(), "deviceInfoLocked"],
+    [new EepromLockedError(), "deviceInfoWriteFailed"],
     [new FlashError("deviceInfoWriteFailed"), "deviceInfoWriteFailed"],
     [new Error("weird"), "unknown"],
   ])("%s -> %s", (error, code) => {

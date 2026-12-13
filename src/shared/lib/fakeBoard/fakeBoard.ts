@@ -35,6 +35,8 @@ export interface FakeBoardScenario {
   disconnectWhileWritingAt?: number;
   /** The port picker is closed without choosing. */
   cancelPortPicker?: boolean;
+  /** The first this many ROM_READ replies are cut short (a garbled frame). */
+  shortRomReads?: number;
   /** The browser refuses to show the port picker with this DOMException name (e.g. SecurityError). */
   portPickerError?: string;
   /** The board comes back on USB as a new port object after a restart. */
@@ -181,6 +183,7 @@ export class FakeBoard {
   savedRadio: FakeRadio | null = null;
   /** How many times erase-flash ran. */
   erasedCount = 0;
+  private shortRomReadsLeft: number;
   bootCount = 0;
   /** Every KISS frame the host sent, for assertions. */
   readonly received: KissFrame[] = [];
@@ -196,6 +199,7 @@ export class FakeBoard {
       bootMs: 300,
       ...scenario,
     };
+    this.shortRomReadsLeft = this.scenario.shortRomReads ?? 0;
     if (this.scenario.provisioned) this.provision();
     if (this.scenario.damagedDeviceInfo) {
       this.eeprom[ADDR_INFO_LOCK] = INFO_LOCK_BYTE;
@@ -310,7 +314,12 @@ export class FakeBoard {
         }
         break;
       case CMD.ROM_READ:
-        this.reply(CMD.ROM_READ, this.eeprom);
+        if (this.shortRomReadsLeft > 0) {
+          this.shortRomReadsLeft -= 1;
+          this.reply(CMD.ROM_READ, this.eeprom.slice(0, 40));
+        } else {
+          this.reply(CMD.ROM_READ, this.eeprom);
+        }
         break;
       case CMD.ROM_WRITE:
         if (payload.length === 2) {

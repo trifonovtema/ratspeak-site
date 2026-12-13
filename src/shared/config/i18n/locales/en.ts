@@ -193,7 +193,7 @@ export const en = {
       deviceInfoLocked:
         "The board's device info is damaged and locked, so an update cannot fix it. Use “Fresh install”.",
       deviceInfoWriteFailed:
-        "The device info could not be written. Unplug the board, plug it in again and do a fresh install.",
+        "The board did not take its device info. The firmware is written; nothing else was changed. Unplug the board, plug it in again and flash again with the same choice.",
       firmwareMismatch:
         "After writing, the board reports running different firmware. Try a fresh install.",
       radioOff:

@@ -50,8 +50,13 @@ export type DeviceInfo =
 const readUint32BE = (bytes: Uint8Array, offset: number) =>
   new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0);
 
-export const parseDeviceInfo = (rom: Uint8Array): DeviceInfo => {
-  if (rom.length < EEPROM_RESERVED) return { state: "missing" };
+/**
+ * Reads the block from a ROM_READ payload. A payload shorter than the
+ * reserved area is a cut-off or garbled reply, not a board without device
+ * info: null, so nobody writes device info on the strength of it.
+ */
+export const parseDeviceInfo = (rom: Uint8Array): DeviceInfo | null => {
+  if (rom.length < EEPROM_RESERVED) return null;
   const product = rom[ADDR_PRODUCT];
   const model = rom[ADDR_MODEL];
   if (rom[ADDR_INFO_LOCK] !== INFO_LOCK_BYTE) return { state: "missing" };

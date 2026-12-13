@@ -149,6 +149,28 @@ describe("runFlash", () => {
     expect(state.failure?.code).toBe("deviceInfoLocked");
   });
 
+  it("reads the device info again when a reply comes back cut short", async () => {
+    const { board, state } = await flash("update", { shortRomReads: 1 });
+    expect(state.status).toBe("done");
+    expect(state.outcome?.deviceInfo).toBe("kept");
+    expect(board.deviceInfoValid).toBe(true);
+  });
+
+  it("never writes device info on the strength of cut-off replies", async () => {
+    const { board, state, events } = await flash("update", {
+      shortRomReads: 2,
+    });
+    expect(state.status).toBe("failed");
+    expect(state.failure?.code).toBe("boardSilent");
+    expect(board.deviceInfoValid).toBe(true);
+    expect(
+      events.some(
+        (event) =>
+          event.type === "failed" && event.failure.code === "deviceInfoLocked",
+      ),
+    ).toBe(false);
+  });
+
   it("refuses another chip before writing anything", async () => {
     const { board, state } = await flash("fresh", { chip: "ESP32" });
     expect(state.failure).toMatchObject({ code: "wrongChip", chip: "ESP32" });

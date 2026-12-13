@@ -63,6 +63,12 @@ describe("parseDeviceInfo", () => {
     });
   });
 
+  it("does not read a cut-off reply as a board without device info", () => {
+    const rom = new Uint8Array(EEPROM_RESERVED).fill(0xff);
+    expect(parseDeviceInfo(rom.subarray(0, 40))).toBeNull();
+    expect(parseDeviceInfo(new Uint8Array(0))).toBeNull();
+  });
+
   it("reports an erased block as missing", () => {
     expect(parseDeviceInfo(new Uint8Array(EEPROM_RESERVED).fill(0xff))).toEqual(
       {

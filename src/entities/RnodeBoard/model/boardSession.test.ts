@@ -118,6 +118,22 @@ describe("device info and radio over the link", () => {
     await session.close();
   });
 
+  it("asks again once when the ROM_READ reply is cut short", async () => {
+    const { session } = setup({ shortRomReads: 1 });
+    const link = await session.connect();
+    expect(await readDeviceInfo(link, { timeScale: TIME_SCALE })).toMatchObject(
+      { state: "valid" },
+    );
+    await session.close();
+  });
+
+  it("takes two cut-off ROM_READ replies as no answer", async () => {
+    const { session } = setup({ shortRomReads: 2 });
+    const link = await session.connect();
+    expect(await readDeviceInfo(link, { timeScale: TIME_SCALE })).toBeNull();
+    await session.close();
+  });
+
   it("reports a locked EEPROM", async () => {
     const { session } = setup({ provisioned: true });
     const link = await session.connect();
