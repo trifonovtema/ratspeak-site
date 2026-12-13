@@ -37,6 +37,7 @@ export const boardState = (page: Page) =>
       pickers: board.pickerCount,
       portOpen: board.port.isOpen,
       hostLinked: board.hostLinked,
+      commandsBeforeWrite: board.commandsBeforeWrite,
     };
   });
 

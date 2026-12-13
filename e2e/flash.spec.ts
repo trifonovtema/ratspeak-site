@@ -30,7 +30,11 @@ test("updates a board without erasing it", async ({ page }) => {
       page.getByRole("progressbar", { name: new RegExp(name) }),
     ).toHaveAttribute("aria-valuenow", "100");
   }
-  expect(await boardState(page)).toMatchObject({ hwReady: true, erased: 0 });
+  expect(await boardState(page)).toMatchObject({ hwReady: true, erased: 0 }); // Handing the port to esptool says no goodbye (CMD_LEAVE, 0x0a): the
+  // board restarts anyway, and the site asked it about itself first.
+  const before = (await boardState(page)).commandsBeforeWrite;
+  expect(before).toContain(0x08);
+  expect(before).not.toContain(0x0a);
 });
 
 test("fresh install asks first, erases, and gives the board device info", async ({
@@ -67,7 +71,11 @@ test("fresh install asks first, erases, and gives the board device info", async 
     deviceInfoValid: true,
     erased: 1,
     savedRadio: { frequency: 868825000, txPower: 14 },
-  });
+  }); // Handing the port to esptool says no goodbye (CMD_LEAVE, 0x0a): the
+  // board restarts anyway, and the site asked it about itself first.
+  const before = (await boardState(page)).commandsBeforeWrite;
+  expect(before).toContain(0x08);
+  expect(before).not.toContain(0x0a);
 });
 
 test("a chosen fresh install stays chosen while it runs and after", async ({

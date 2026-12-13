@@ -33,6 +33,8 @@ export const createFakeImageWriter = (board: FakeBoard): ImageWriter => ({
     if (board.scenario.bootloaderUnreachable) {
       throw new BootloaderConnectError("Failed to connect with the device");
     }
+    // What the site had said over KISS by the time esptool took over.
+    board.commandsBeforeWrite = board.received.map((frame) => frame.command);
     const chip = board.scenario.chip ?? "ESP32-S3";
     if (chip !== expectedChip) throw new WrongChipError(chip);
     if (eraseAll) {

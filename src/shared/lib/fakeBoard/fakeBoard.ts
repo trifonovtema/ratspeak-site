@@ -221,6 +221,8 @@ export class FakeBoard {
   hostLinked = false;
   /** How many times the site opened the port picker. */
   pickerCount = 0;
+  /** The commands of the KISS frames received before esptool took the port (last flash). */
+  commandsBeforeWrite: number[] | null = null;
   /** Every KISS frame the host sent, for assertions. */
   readonly received: KissFrame[] = [];
   private booted = true;
