@@ -402,6 +402,23 @@ the running firmware's hash (`make rs-hash`) and apply the standard radio
 settings, 868.825 MHz / 125 kHz / SF7 / CR 4/7 / 14 dBm, then `CONF_SAVE`
 and reset (`make rs-radio`), refusing to save if the radio does not start.
 
+**The log.** Below step 2 the page keeps one log for the session (it
+outlives leaving the page while a flash runs): the port picked (USB ids),
+what Connect asked and every answer (firmware and our build, or "no fork
+version", board model, hashes, device info without its serial, radio),
+each flash step, esptool-js's output, the board tools and every failure
+with its detail, each line with its local time. esptool's pieces are
+joined into lines ("Connecting..." is ended later) and its "Writing at
+0x... (N %)" lines become one updating line per image; the last 400 lines
+are kept. The log opens while a flash runs and on a failure, folds after
+a flash that went well, and scrolls with new lines unless the user
+scrolled up. Copy puts it on the clipboard; Download saves
+`ratspeak-flash-log-YYYYMMDD-HHMMSS.txt` with a header (time and time
+zone, site, release, firmware, the browser's user agent). The lines and
+the file are in English, like esptool's output, whatever the page's
+language. The model is `src/shared/lib/boardLog` (features write to it
+without knowing about each other), the panel `src/features/BoardLog`.
+
 **Device info without a signature.** `rnodeconf -r` signs the device-info
 block with a private key on the flashing computer. A public web page cannot
 hold such a key, so the site writes the same block (product 0xC3, model
@@ -437,6 +454,10 @@ display shows the signed-device logo.
    expect the card's "does not answer" with the advice to disconnect the
    app; disconnect it and "Check again". Pull the cable mid-write: expect
    "disconnected", then Connect and flash again.
+9. **Log**: after these, the log should hold esptool's real output (one
+   "Writing at" line per image, the chip, the MD5 checks), each probe's
+   answers and the failures once each; Download and Copy should give the
+   same lines.
 
 ## Licenses
 
@@ -462,9 +483,9 @@ src/
   app/        entry, router, providers (devices: Web Serial + esptool-js, or the simulated board)
   pages/      Home, Flash, Downloads, Help, NotFound (lazy)
   widgets/    AppHeader, AppFooter, FlashWizard
-  features/   FlashFirmware (plan, runner, state, UI), BoardTools, SwitchLanguage
+  features/   FlashFirmware (plan, runner, state, UI), BoardTools, BoardLog (log panel, copy, download), SwitchLanguage
   entities/   Release (manifest, latest.json, verified downloads), RnodeBoard (KISS commands, device info, radio, board session)
-  shared/     config (env, i18n with en/ru, routes), lib (kiss, md5, serial, esptool, fakeBoard, browser support), ui (shadcn)
+  shared/     config (env, i18n with en/ru, routes), lib (kiss, md5, serial, esptool, fakeBoard, browser support, boardLog), ui (shadcn)
 config/       Vite plugin serving release/out and the e2e fixtures
 e2e/          Playwright specs and the fixture release
 scripts/      release.sh, ensure_playwright_browsers.sh
