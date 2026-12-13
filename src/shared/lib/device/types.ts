@@ -16,7 +16,14 @@ export interface WriteImagesOptions {
   baudRate: number;
   onStage: (stage: WriterStage) => void;
   onProgress: (imageIndex: number, written: number, total: number) => void;
+  /** A whole line of the writer's own. */
   onLog?: (line: string) => void;
+  /**
+   * The flasher's terminal output as it comes: a line ends with a newline,
+   * a piece without one is continued by the next (shared/lib/boardLog
+   * joins them).
+   */
+  onOutput?: (text: string) => void;
 }
 
 /**

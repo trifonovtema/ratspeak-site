@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useBoardLog } from "@/shared/lib/boardLog";
 import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
 import { errorMessage } from "@/shared/lib/errors.ts";
@@ -23,6 +24,7 @@ import { sleep } from "@/shared/lib/sleep.ts";
 import { leaveBoard } from "./boardLink.ts";
 import { BOARD_PORT_FILTERS } from "./boardSession.ts";
 import { probeBoard, type BoardProbe } from "./probe.ts";
+import { describePort, describeProbe } from "./probeLog.ts";
 
 export type BoardConnectionState =
   /** No board chosen (or it was let go). */
@@ -79,6 +81,7 @@ export const BoardConnectionProvider = ({
 }) => {
   const devices = useDevices();
   const { claim } = useBusy();
+  const log = useBoardLog();
   const [state, setState] = useState<BoardConnectionState>({
     status: "idle",
   });
@@ -113,10 +116,11 @@ export const BoardConnectionProvider = ({
         if (link.current !== open || !open.lost) return;
         link.current = null;
         port.current = null;
+        log.error("The board's port went away (unplugged?)");
         update({ status: "idle", note: "unplugged" });
       });
     },
-    [update],
+    [log, update],
   );
 
   /**
@@ -127,14 +131,19 @@ export const BoardConnectionProvider = ({
   const probe = useCallback(
     async (open: SerialLink, detectMs?: number) => {
       update({ status: "connecting", boardId: boardId.current });
+      log.line(
+        "Asking the board about itself: DETECT, FW_VERSION, CMD_FORK_VERSION, BOARD, PLATFORM, HASHES, ROM_READ, radio settings",
+      );
       try {
         const result = await probeBoard(open, { ...options, detectMs });
-        if (link.current === open)
+        if (link.current === open) {
+          for (const line of describeProbe(result)) log.line(line);
           update({
             status: "connected",
             probe: result,
             boardId: boardId.current,
           });
+        }
       } catch (error) {
         // A pulled cable fails the write before the read loop notices.
         await Promise.race([open.ended, sleep(100)]);
@@ -142,6 +151,7 @@ export const BoardConnectionProvider = ({
         link.current = null;
         port.current = null;
         await open.close();
+        log.error(`The board stopped answering: ${errorMessage(error)}`);
         update({
           status: "failed",
           code: "probeFailed",
@@ -149,7 +159,7 @@ export const BoardConnectionProvider = ({
         });
       }
     },
-    [options, update],
+    [log, options, update],
   );
 
   const connect = useCallback(async () => {
@@ -163,7 +173,10 @@ export const BoardConnectionProvider = ({
           filters: BOARD_PORT_FILTERS,
         });
       } catch (error) {
-        if (!isPortPickerCancelled(error)) {
+        if (isPortPickerCancelled(error)) {
+          log.line("Port picker closed without a choice");
+        } else {
+          log.error(`Port picker failed: ${errorMessage(error)}`);
           update({
             status: "failed",
             code: "portPicker",
@@ -175,11 +188,13 @@ export const BoardConnectionProvider = ({
       await closeLink(true);
       port.current = null;
       boardId.current += 1;
+      log.line(`Port picked: ${describePort(picked.getInfo())}`);
       update({ status: "connecting", boardId: boardId.current });
       let open: SerialLink;
       try {
         open = await SerialLink.open(picked);
       } catch (error) {
+        log.error(`Could not open the port: ${errorMessage(error)}`);
         update({
           status: "failed",
           code: "portBusy",
@@ -187,12 +202,13 @@ export const BoardConnectionProvider = ({
         });
         return;
       }
+      log.line("Port open at 115200 baud (KISS, DTR and RTS untouched)");
       adopt(open);
       await probe(open);
     } finally {
       release();
     }
-  }, [adopt, claim, closeLink, devices.serial, probe, update]);
+  }, [adopt, claim, closeLink, devices.serial, log, probe, update]);
 
   const recheck = useCallback(async () => {
     const open = link.current;
@@ -208,10 +224,13 @@ export const BoardConnectionProvider = ({
   }, [claim, probe]);
 
   const disconnect = useCallback(async () => {
+    const wasOpen = link.current !== null;
     await closeLink(true);
     port.current = null;
+    if (wasOpen)
+      log.line("Disconnected: said goodbye (CMD_LEAVE), port closed");
     update({ status: "idle" });
-  }, [closeLink, update]);
+  }, [closeLink, log, update]);
 
   const takePort = useCallback(async () => {
     const chosen = port.current;
@@ -220,9 +239,10 @@ export const BoardConnectionProvider = ({
     // No CMD_LEAVE: the job restarts the board (esptool, or the tool
     // itself), and Disconnect says goodbye later.
     await closeLink(false);
+    log.line("KISS connection closed; the port is handed over");
     update({ status: "inUse", probe: before, boardId: boardId.current });
     return chosen;
-  }, [closeLink, state, update]);
+  }, [closeLink, log, state, update]);
 
   const giveBack = useCallback(
     async (last: SerialPortLike | null) => {
@@ -232,6 +252,7 @@ export const BoardConnectionProvider = ({
         return;
       }
       update({ status: "connecting", boardId: boardId.current });
+      log.line("Waiting for the board's port to come back");
       // The board may still be restarting: wait for its port, then for
       // the firmware to answer.
       const scale = devices.timeScale;
@@ -240,6 +261,7 @@ export const BoardConnectionProvider = ({
         intervalMs: Math.max(1, Math.round(500 * scale)),
       });
       if (!open) {
+        log.error("The board's port did not come back after the restart");
         update({ status: "idle", note: "notBack" });
         return;
       }
@@ -250,7 +272,7 @@ export const BoardConnectionProvider = ({
       adopt(open);
       await probe(open, 20_000);
     },
-    [adopt, devices.serial, devices.timeScale, probe, update],
+    [adopt, devices.serial, devices.timeScale, log, probe, update],
   );
 
   // Leaving the page lets go of the board.

@@ -1,12 +1,24 @@
-import { CircleCheckIcon, CircleXIcon } from "lucide-react";
+import { CircleCheckIcon, CircleXIcon, ScrollTextIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { BOARD_LOG_ID, useBoardLog } from "@/shared/lib/boardLog";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";
+import { Button } from "@/shared/ui/button.tsx";
 
 import type { FlashState } from "../model/flashState.ts";
 
 export const FlashResult = ({ state }: { state: FlashState }) => {
   const { t } = useTranslation();
+  const log = useBoardLog();
+  /** The failure opened the log already; this brings it into view (and opens it again if folded). */
+  const showLog = () => {
+    log.show();
+    requestAnimationFrame(() => {
+      const panel = document.getElementById(BOARD_LOG_ID);
+      panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+      panel?.focus({ preventScroll: true });
+    });
+  };
   if (state.status === "done" && state.outcome) {
     return (
       <Alert variant="success" data-testid="flash-done">
@@ -26,7 +38,8 @@ export const FlashResult = ({ state }: { state: FlashState }) => {
     );
   }
   if (state.status === "failed" && state.failure) {
-    const { code, chip, detail } = state.failure;
+    // The technical detail is in the log, once.
+    const { code, chip } = state.failure;
     return (
       <Alert variant="destructive" data-testid="flash-failed" data-code={code}>
         <CircleXIcon aria-hidden />
@@ -34,14 +47,17 @@ export const FlashResult = ({ state }: { state: FlashState }) => {
         <AlertDescription>
           <p>{t(`flash.errors.${code}`, { chip: chip ?? "" })}</p>
           <p>{t("flash.failed.boardSafe")}</p>
-          <details className="mt-1 w-full">
-            <summary className="cursor-pointer">
-              {t("flash.failed.details")}
-            </summary>
-            <pre className="mt-2 max-h-60 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap text-foreground">
-              {[...state.log.slice(-40), detail].join("\n")}
-            </pre>
-          </details>
+          <p>{t("flash.failed.log")}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-1 text-foreground"
+            onClick={showLog}
+            aria-controls={BOARD_LOG_ID}
+          >
+            <ScrollTextIcon aria-hidden />
+            {t("flash.failed.showLog")}
+          </Button>
         </AlertDescription>
       </Alert>
     );

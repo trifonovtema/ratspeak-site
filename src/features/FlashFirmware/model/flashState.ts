@@ -25,7 +25,6 @@ export interface FlashState {
   images: ImageProgress[];
   outcome: FlashOutcome | null;
   failure: FlashFailure | null;
-  log: string[];
 }
 
 export type FlashEvent =
@@ -34,7 +33,6 @@ export type FlashEvent =
   | { type: "progress"; index: number; written: number; total: number }
   | { type: "waitingForPort" }
   | { type: "portPicked" }
-  | { type: "log"; line: string }
   | { type: "finished"; outcome: FlashOutcome }
   | { type: "failed"; failure: FlashFailure }
   | { type: "reset" };
@@ -46,10 +44,7 @@ export const initialFlashState: FlashState = {
   images: [],
   outcome: null,
   failure: null,
-  log: [],
 };
-
-const MAX_LOG_LINES = 400;
 
 /** Marks `step` active and every step before it in the plan done. */
 const advance = (state: FlashState, step: FlashStepId): FlashState => {
@@ -99,23 +94,13 @@ export const flashReducer = (
       return { ...state, status: "waitingForPort" };
     case "portPicked":
       return { ...state, status: "running" };
-    case "log":
-      return {
-        ...state,
-        log: [...state.log, event.line].slice(-MAX_LOG_LINES),
-      };
     case "finished": {
       const steps = { ...state.steps };
       for (const id of state.plan?.steps ?? []) steps[id] = "done";
       return { ...state, status: "done", steps, outcome: event.outcome };
     }
     case "failed":
-      return {
-        ...state,
-        status: "failed",
-        failure: event.failure,
-        log: [...state.log, event.failure.detail].slice(-MAX_LOG_LINES),
-      };
+      return { ...state, status: "failed", failure: event.failure };
     case "reset":
       return initialFlashState;
   }

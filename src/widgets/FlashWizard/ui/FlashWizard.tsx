@@ -1,6 +1,7 @@
 import { MonitorSmartphoneIcon, UsbIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { BoardLogPanel } from "@/features/BoardLog";
 import { BoardToolsPanel } from "@/features/BoardTools";
 import { ConnectStep } from "@/features/ConnectBoard";
 import { FlashPanel } from "@/features/FlashFirmware";
@@ -45,8 +46,9 @@ const BrowserGate = () => {
 
 /**
  * Everything on the Flash page below its header: step 1 connects the
- * board, step 2 flashes it, the board tools work on it too. One board
- * connection for all three (left when the page is).
+ * board, step 2 flashes it, the board tools work on it too, and the log
+ * shows what each of them did. One board connection for all three (left
+ * when the page is).
  */
 export const FlashWizard = () => {
   const { t } = useTranslation();
@@ -59,6 +61,12 @@ export const FlashWizard = () => {
   }).supported;
   const firmware =
     release.status === "ready" ? release.manifest.firmware : null;
+  const logAbout = {
+    release: release.status === "ready" ? release.manifest.version : null,
+    firmware: firmware
+      ? `${firmware.forkVersion ?? firmware.version} (RNode ${firmware.version}, commit ${firmware.commit.slice(0, 7)})`
+      : null,
+  };
 
   return (
     <BoardConnectionProvider>
@@ -122,6 +130,7 @@ export const FlashWizard = () => {
           />
         )}
         {supported && firmware && <FlashPanel firmware={firmware} />}
+        {supported && <BoardLogPanel about={logAbout} />}
         {supported && <BoardToolsPanel />}
       </div>
     </BoardConnectionProvider>

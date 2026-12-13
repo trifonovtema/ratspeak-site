@@ -10,7 +10,9 @@ import {
   useBoardConnection,
   type BoardErrorCode,
 } from "@/entities/RnodeBoard";
+import { useBoardLog } from "@/shared/lib/boardLog";
 import { useBusy } from "@/shared/lib/busy";
+import { toHex } from "@/shared/lib/bytes.ts";
 import { useDevices } from "@/shared/lib/device";
 import { errorMessage } from "@/shared/lib/errors.ts";
 import type { SerialPortLike } from "@/shared/lib/serial";
@@ -32,6 +34,12 @@ export type BoardToolState =
 /** The name this feature holds the board under (shared/lib/busy). */
 export const BOARD_TOOL_JOB = "board-tool";
 
+const TOOL_LINES: Record<BoardTool, string> = {
+  hash: "Board tool: store the hash of the firmware the board runs (CMD_FW_HASH, restart)",
+  radio:
+    "Board tool: apply the standard radio settings (RADIO_STATE, CONF_SAVE, restart)",
+};
+
 /**
  * The fork's `make rs-hash` (store the hash of the firmware the board
  * runs) and `make rs-radio` (save the standard radio settings and
@@ -42,6 +50,7 @@ export const useBoardTool = () => {
   const devices = useDevices();
   const connection = useBoardConnection();
   const { job, claim } = useBusy();
+  const log = useBoardLog();
   const [state, setState] = useState<BoardToolState>({ status: "idle" });
   /** Another job (a flash) holds the board, or a tool started before this page was left still runs. */
   const blocked = job !== null && state.status !== "busy";
@@ -70,6 +79,7 @@ export const useBoardTool = () => {
     port: SerialPortLike,
   ): Promise<SerialPortLike> => {
     setState({ status: "busy", tool });
+    log.line(TOOL_LINES[tool]);
     const session = new BoardSession({
       serial: devices.serial,
       port,
@@ -84,16 +94,22 @@ export const useBoardTool = () => {
         if (!running)
           throw new BoardError("board-silent", "no firmware hash reply");
         await storeFirmwareHash(session, running);
+        log.line(`Stored the hash ${toHex(running)}, board restarting`);
         setState({ status: "done", tool });
       } else {
         const result = await applyRadioSettings(link, STANDARD_RADIO, options);
-        setState(
-          result === "saved"
-            ? { status: "done", tool }
-            : { status: "radioOff" },
-        );
+        if (result === "saved") {
+          log.line("Saved the standard radio settings, board restarting");
+          setState({ status: "done", tool });
+        } else {
+          log.error("RADIO_STATE stayed off after the settings: nothing saved");
+          setState({ status: "radioOff" });
+        }
       }
     } catch (error) {
+      log.error(
+        `Board tool failed (${error instanceof BoardError ? error.code : "unknown"}): ${errorMessage(error)}`,
+      );
       setState({
         status: "failed",
         tool,

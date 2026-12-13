@@ -15,6 +15,7 @@ import {
   storeFirmwareHash,
   writeEeprom,
 } from "@/entities/RnodeBoard";
+import type { BoardLog } from "@/shared/lib/boardLog";
 import { fromHex } from "@/shared/lib/bytes.ts";
 import type { Devices, FlashImage, WriterStage } from "@/shared/lib/device";
 import type { SerialPortLike } from "@/shared/lib/serial";
@@ -30,6 +31,26 @@ const STAGE_STEPS: Record<WriterStage, FlashStepId> = {
   restarting: "restart",
 };
 
+/** What the log says as each step starts. */
+const STEP_LINES: Record<FlashStepId, string> = {
+  download: "Downloading and checking the files",
+  connect: "Connecting to the board's ROM bootloader (esptool-js)",
+  erase: "Erasing the whole flash",
+  write: "Writing the images",
+  restart: "Restarting into the new firmware",
+  deviceInfo: "Checking the device info (ROM_READ)",
+  firmwareHash: "Storing the firmware hash",
+  radio: "Saving the standard radio settings",
+};
+
+export type FlashLog = Pick<BoardLog, "line" | "error" | "output">;
+
+const NO_LOG: FlashLog = {
+  line: () => undefined,
+  error: () => undefined,
+  output: () => undefined,
+};
+
 export interface RunFlashOptions {
   devices: Devices;
   firmware: FirmwareRelease;
@@ -37,6 +58,8 @@ export interface RunFlashOptions {
   /** The connected board's port; closed (esptool opens it). */
   port: SerialPortLike;
   emit: (event: FlashEvent) => void;
+  /** The page's log (shared/lib/boardLog): the runner's steps, esptool's output, the failure. */
+  log?: FlashLog;
   /** The board did not come back after a restart: let the user pick it again. */
   askForPort: () => Promise<SerialPortLike | null>;
   download?: (file: FirmwareFile) => Promise<Uint8Array>;
@@ -59,6 +82,7 @@ export const runFlash = async ({
   plan,
   port,
   emit,
+  log: boardLog = NO_LOG,
   askForPort,
   download = downloadVerified,
   now = () => new Date(),
@@ -67,9 +91,13 @@ export const runFlash = async ({
   const enter = (next: FlashStepId) => {
     if (next === step) return;
     step = next;
+    boardLog.line(STEP_LINES[next]);
     emit({ type: "step", step: next });
   };
-  const log = (line: string) => emit({ type: "log", line });
+  const log = boardLog.line;
+  log(
+    `Flash: ${plan.mode === "fresh" ? "fresh install (erase first)" : "update"}, firmware ${firmware.forkVersion ?? firmware.version} (commit ${firmware.commit.slice(0, 7)}, ${firmware.chip}, ${firmware.baudRate} baud)`,
+  );
   const linkOptions = { timeScale: devices.timeScale };
   const session = new BoardSession({
     serial: devices.serial,
@@ -98,6 +126,7 @@ export const runFlash = async ({
       onProgress: (index, written, total) =>
         emit({ type: "progress", index, written, total }),
       onLog: log,
+      onOutput: boardLog.output,
     });
     enter("restart");
     log(`${chip}: written, waiting for the firmware to start`);
@@ -128,7 +157,7 @@ export const runFlash = async ({
           `read back: ${written?.state ?? "no reply"}`,
         );
       }
-      log(`device info written, serial ${serial.toString(16)}`);
+      log("device info written");
       deviceInfo = "written";
     }
 
@@ -150,9 +179,14 @@ export const runFlash = async ({
       }
       log("standard radio settings saved, board restarting");
     }
+    log(`Flash finished: ${chip}, device info ${deviceInfo}`);
     emit({ type: "finished", outcome: { chip, deviceInfo } });
   } catch (error) {
-    emit({ type: "failed", failure: classifyFlashError(error, step) });
+    const failure = classifyFlashError(error, step);
+    boardLog.error(
+      `Flash failed at "${step ?? "start"}" (${failure.code}): ${failure.detail}`,
+    );
+    emit({ type: "failed", failure });
   } finally {
     await session.close();
   }

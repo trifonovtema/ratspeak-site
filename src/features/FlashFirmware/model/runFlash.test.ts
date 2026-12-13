@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FirmwareFile, FirmwareRelease } from "@/entities/Release";
+import { BoardLogStore } from "@/shared/lib/boardLog";
 import { toHex } from "@/shared/lib/bytes.ts";
 import type { Devices } from "@/shared/lib/device";
 import {
@@ -77,6 +78,7 @@ const flash = async (
     simulated: true,
   };
   const events: FlashEvent[] = [];
+  const log = new BoardLogStore(() => 0);
   const plan = buildFlashPlan(firmware, mode);
   await runFlash({
     devices,
@@ -84,6 +86,7 @@ const flash = async (
     plan,
     port: board.port,
     emit: (event) => events.push(event),
+    log,
     askForPort,
     download: (file) => Promise.resolve(blobs[file.name]),
   });
@@ -91,7 +94,12 @@ const flash = async (
     flashReducer,
     flashReducer(initialFlashState, { type: "started", plan }),
   );
-  return { board, events, state, hash };
+  const lines = log
+    .getSnapshot()
+    .lines.map(({ text, level }) =>
+      level === "error" ? `ERROR ${text}` : text,
+    );
+  return { board, events, state, hash, lines };
 };
 
 describe("runFlash", () => {
@@ -105,6 +113,30 @@ describe("runFlash", () => {
     );
     expect(board.targetHash).toEqual(hash);
     expect(board.hwReady).toBe(true);
+  });
+
+  it("logs its steps and esptool's output, one line per image's progress", async () => {
+    const { lines } = await flash("update");
+    expect(lines[0]).toBe(
+      "Flash: update, firmware 1.86-tema.2 (commit 804fed3, ESP32-S3, 921600 baud)",
+    );
+    expect(lines).toContain("firmware.bin: 1032 bytes, SHA-256 ok");
+    // "Connecting..." came without its newline and was ended later.
+    expect(lines).toContain("Connecting...");
+    expect(lines).not.toContain("");
+    // Four blocks per image, one line each that ends at the last block.
+    const progress = lines.filter((line) => line.startsWith("Writing at"));
+    expect(progress).toHaveLength(4);
+    expect(progress.every((line) => line.endsWith("(100%)"))).toBe(true);
+    expect(lines.at(-1)).toBe("Flash finished: ESP32-S3, device info kept");
+  });
+
+  it("logs a failure with its step, code and detail", async () => {
+    const { lines } = await flash("update", { bootloaderUnreachable: true });
+    expect(lines.slice(-2)).toEqual([
+      "Connecting...",
+      'ERROR Flash failed at "connect" (bootloaderUnreachable): BootloaderConnectError: Failed to connect with the device',
+    ]);
   });
 
   it("installs fresh: erases, writes new device info and the hash", async () => {

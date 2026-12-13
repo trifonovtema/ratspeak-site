@@ -24,13 +24,16 @@ export const esptoolWriter: ImageWriter = {
     onStage,
     onProgress,
     onLog,
+    onOutput,
   }: WriteImagesOptions) {
     const { ESPLoader, Transport } = await import("esptool-js");
     const transport = new Transport(port as SerialPort, false);
+    // esptool-js writes "Connecting..." without a newline and ends it
+    // later: pass the pieces on as they are, the log joins them.
     const terminal = {
       clean: () => undefined,
-      writeLine: (line: string) => onLog?.(line),
-      write: (text: string) => onLog?.(text),
+      writeLine: (line: string) => onOutput?.(`${line}\n`),
+      write: (text: string) => onOutput?.(text),
     };
     const loader = new ESPLoader({
       transport,
@@ -54,6 +57,9 @@ export const esptoolWriter: ImageWriter = {
         await loader.eraseFlash();
       }
       onStage("writing");
+      onLog?.(
+        `Writing ${images.length} images at ${baudRate} baud, compressed, each checked by MD5 after writing`,
+      );
       await loader.writeFlash({
         fileArray: images.map(({ offset, data }) => ({
           address: offset,

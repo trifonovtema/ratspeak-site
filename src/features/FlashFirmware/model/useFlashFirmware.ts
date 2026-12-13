@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from "react";
 
 import type { FirmwareRelease } from "@/entities/Release";
 import { BOARD_PORT_FILTERS, useBoardConnection } from "@/entities/RnodeBoard";
+import { useBoardLog } from "@/shared/lib/boardLog";
 import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
 import { errorMessage } from "@/shared/lib/errors.ts";
@@ -22,6 +23,7 @@ export const useFlashFirmware = (firmware: FirmwareRelease) => {
   const devices = useDevices();
   const connection = useBoardConnection();
   const { job, claim } = useBusy();
+  const log = useBoardLog();
   const [state, dispatch] = useReducer(flashReducer, initialFlashState);
   const portRequest = useRef<((port: SerialPortLike | null) => void) | null>(
     null,
@@ -51,15 +53,24 @@ export const useFlashFirmware = (firmware: FirmwareRelease) => {
       if (!port) return;
       const plan = buildFlashPlan(firmware, mode);
       dispatch({ type: "started", plan });
+      // Watch it live; folded again once it went well (a failure keeps it open).
+      log.show();
       const last = await runFlash({
         devices,
         firmware,
         plan,
         port,
-        emit: dispatch,
+        emit: (event) => {
+          dispatch(event);
+          if (event.type === "finished") log.fold();
+        },
+        log,
         askForPort: () =>
           new Promise((resolve) => {
             portRequest.current = resolve;
+            log.line(
+              "The board did not come back on its own after restarting: waiting for its port to be picked again",
+            );
             dispatch({ type: "waitingForPort" });
           }),
       });
@@ -84,7 +95,7 @@ export const useFlashFirmware = (firmware: FirmwareRelease) => {
     } catch (error) {
       // Cancelled, or the browser refused: the same choice stays open.
       if (!isPortPickerCancelled(error))
-        dispatch({ type: "log", line: errorMessage(error) });
+        log.error(`Port picker failed: ${errorMessage(error)}`);
     }
   };
 

@@ -202,9 +202,10 @@ export const en = {
     },
     failed: {
       title: "Flashing stopped",
-      details: "Technical details",
       boardSafe:
         "The board cannot be bricked this way: its bootloader is in ROM. Fix the cause and flash again.",
+      log: "The log below shows every step and what the board answered. Copy or save it if you report the problem.",
+      showLog: "Show the log",
     },
     errors: {
       downloadFailed:
@@ -313,6 +314,23 @@ export const en = {
     },
     busy: "Working…",
     errorPrefix: "Did not work:",
+  },
+  log: {
+    title: "Log",
+    lead: "What the site asked the board, what the board answered and what the flasher printed, with the time of each line.",
+    empty:
+      "Nothing here yet. Connect a board, and the site's conversation with it appears here.",
+    show: "Show",
+    hide: "Hide",
+    label: "Log lines",
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed:
+      "Could not copy: the browser did not allow it. Use Download instead.",
+    download: "Download .txt",
+    clear: "Clear",
+    dropped:
+      "… {{number}} earlier lines dropped (the log keeps the last {{max}})",
   },
   downloads: {
     title: "Downloads",
