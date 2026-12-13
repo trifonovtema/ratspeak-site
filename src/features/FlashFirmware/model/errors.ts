@@ -1,6 +1,7 @@
 import { ReleaseError } from "@/entities/Release";
 import { BoardError, EepromLockedError } from "@/entities/RnodeBoard";
 import { BootloaderConnectError, WrongChipError } from "@/shared/lib/device";
+import { errorMessage } from "@/shared/lib/errors.ts";
 
 import type { FlashStepId } from "./plan.ts";
 
@@ -46,9 +47,6 @@ const BOARD_CODES: Record<BoardError["code"], FlashErrorCode> = {
   "hash-not-kept": "hashNotKept",
 };
 
-const messageOf = (error: unknown) =>
-  error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-
 /**
  * Turns whatever a step threw into a failure the page can explain. Web
  * Serial reports a vanished device as a NetworkError; while connecting
@@ -59,7 +57,7 @@ export const classifyFlashError = (
   error: unknown,
   step: FlashStepId | null,
 ): FlashFailure => {
-  const detail = messageOf(error);
+  const detail = errorMessage(error);
   if (error instanceof FlashError) return { code: error.code, detail };
   if (error instanceof ReleaseError) {
     return {

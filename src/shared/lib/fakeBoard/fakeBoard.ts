@@ -1,4 +1,4 @@
-import { bytesEqual } from "../bytes.ts";
+import { bytesEqual, readUint32BE, uint32BE } from "../bytes.ts";
 import { encodeKissFrame, KissDecoder, type KissFrame } from "../kiss.ts";
 import { md5 } from "../md5.ts";
 import type {
@@ -89,16 +89,8 @@ export const FAKE_OLD_FIRMWARE_HASH = new Uint8Array(32).fill(0x11);
 const FAKE_VID = 0x303a;
 const FAKE_PID = 0x1001;
 
-const uint32 = (value: number) => {
-  const bytes = new Uint8Array(4);
-  new DataView(bytes.buffer).setUint32(0, value);
-  return [...bytes];
-};
-
 const readUint32 = (payload: Uint8Array) =>
-  payload.length >= 4
-    ? new DataView(payload.buffer, payload.byteOffset).getUint32(0)
-    : 0;
+  payload.length >= 4 ? readUint32BE(payload) : 0;
 
 const lostError = () =>
   new DOMException("The device has been lost.", "NetworkError");
@@ -366,7 +358,7 @@ export class FakeBoard {
         break;
       case CMD.FW_VERSION: {
         const [major, minor] = this.firmwareVersion.split(".").map(Number);
-        this.reply(CMD.FW_VERSION, [major, minor, ...uint32(1234)]);
+        this.reply(CMD.FW_VERSION, [major, minor, ...uint32BE(1234)]);
         break;
       }
       case CMD.BOARD:
@@ -380,13 +372,13 @@ export class FakeBoard {
       case CMD.FREQUENCY: {
         const value = readUint32(payload);
         if (value !== 0) this.radio.frequency = value;
-        this.reply(CMD.FREQUENCY, uint32(this.radio.frequency ?? 0));
+        this.reply(CMD.FREQUENCY, uint32BE(this.radio.frequency ?? 0));
         break;
       }
       case CMD.BANDWIDTH: {
         const value = readUint32(payload);
         if (value !== 0) this.radio.bandwidth = value;
-        this.reply(CMD.BANDWIDTH, uint32(this.radio.bandwidth ?? 0));
+        this.reply(CMD.BANDWIDTH, uint32BE(this.radio.bandwidth ?? 0));
         break;
       }
       case CMD.TXPOWER:

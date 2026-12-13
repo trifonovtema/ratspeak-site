@@ -17,6 +17,7 @@ import {
   SerialLink,
   type SerialPortLike,
 } from "@/shared/lib/serial";
+import { errorMessage } from "@/shared/lib/errors.ts";
 
 import { BOARD_PORT_FILTERS } from "./boardSession.ts";
 import { probeBoard, type BoardProbe } from "./probe.ts";
@@ -51,9 +52,6 @@ export interface BoardConnection {
 
 /** The name the connect step holds the board under (shared/lib/busy). */
 export const CONNECT_JOB = "connect";
-
-const messageOf = (error: unknown) =>
-  error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 
 const BoardConnectionContext = createContext<BoardConnection | null>(null);
 
@@ -129,7 +127,7 @@ export const BoardConnectionProvider = ({
           update({
             status: "failed",
             code: "portPicker",
-            detail: messageOf(error),
+            detail: errorMessage(error),
           });
         }
         return;
@@ -144,7 +142,7 @@ export const BoardConnectionProvider = ({
         update({
           status: "failed",
           code: "portBusy",
-          detail: messageOf(error),
+          detail: errorMessage(error),
         });
         return;
       }

@@ -26,5 +26,9 @@ export const uint32BE = (value: number): Uint8Array =>
     value & 0xff,
   ]);
 
+/** The 32-bit big-endian number at `offset` (the reverse of uint32BE). */
+export const readUint32BE = (bytes: Uint8Array, offset = 0): number =>
+  new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0);
+
 export const isSha256Hex = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{64}$/.test(value);

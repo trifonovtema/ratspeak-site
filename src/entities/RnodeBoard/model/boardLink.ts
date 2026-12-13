@@ -1,3 +1,4 @@
+import { readUint32BE } from "@/shared/lib/bytes.ts";
 import { encodeKissFrame, type KissFrame } from "@/shared/lib/kiss.ts";
 import type { SerialLink } from "@/shared/lib/serial";
 import { sleep } from "@/shared/lib/sleep.ts";
@@ -132,9 +133,6 @@ const readBytes = async (
   return reply ? reply.payload : null;
 };
 
-const uint32At = (bytes: Uint8Array, offset = 0) =>
-  new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0);
-
 /**
  * The firmware version (kiss_indicate_version(): major, minor, then a
  * 4-byte build number over USB on this fork).
@@ -147,7 +145,7 @@ export const readFirmwareVersion = async (
   if (!bytes) return null;
   return {
     version: `${bytes[0]}.${bytes[1]}`,
-    build: bytes.length >= 6 ? uint32At(bytes, 2) : null,
+    build: bytes.length >= 6 ? readUint32BE(bytes, 2) : null,
   };
 };
 
@@ -196,8 +194,8 @@ export const readRadioSettings = async (
   const cr = await readBytes(link, CMD_CR, [QUERY_BYTE], 1, options);
   if (!frequency || !bandwidth || !txPower || !sf || !cr) return null;
   return {
-    frequencyHz: uint32At(frequency),
-    bandwidthHz: uint32At(bandwidth),
+    frequencyHz: readUint32BE(frequency),
+    bandwidthHz: readUint32BE(bandwidth),
     txPowerDbm: new Int8Array(txPower.buffer, txPower.byteOffset, 1)[0],
     spreadingFactor: sf[0],
     codingRate: cr[0],

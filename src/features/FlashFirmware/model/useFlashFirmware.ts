@@ -8,6 +8,7 @@ import {
   isPortPickerCancelled,
   type SerialPortLike,
 } from "@/shared/lib/serial";
+import { errorMessage } from "@/shared/lib/errors.ts";
 
 import { flashReducer, initialFlashState } from "./flashState.ts";
 import { buildFlashPlan, type FlashMode } from "./plan.ts";
@@ -15,9 +16,6 @@ import { runFlash } from "./runFlash.ts";
 
 /** The name this feature holds the board under (shared/lib/busy). */
 export const FLASH_JOB = "flash";
-
-const messageOf = (error: unknown) =>
-  error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 
 /** Step 2: flash the board connected in step 1 (entities/RnodeBoard connection). */
 export const useFlashFirmware = (firmware: FirmwareRelease) => {
@@ -86,7 +84,7 @@ export const useFlashFirmware = (firmware: FirmwareRelease) => {
     } catch (error) {
       // Cancelled, or the browser refused: the same choice stays open.
       if (!isPortPickerCancelled(error))
-        dispatch({ type: "log", line: messageOf(error) });
+        dispatch({ type: "log", line: errorMessage(error) });
     }
   };
 

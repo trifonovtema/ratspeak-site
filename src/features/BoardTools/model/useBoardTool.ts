@@ -13,6 +13,7 @@ import {
 import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
 import type { SerialPortLike } from "@/shared/lib/serial";
+import { errorMessage } from "@/shared/lib/errors.ts";
 
 export type BoardTool = "hash" | "radio";
 
@@ -28,17 +29,15 @@ export type BoardToolState =
       detail: string;
     };
 
-/**
- * On the board connected in step 1: the fork's `make rs-hash` (store the hash of the firmware the board runs)
- * and `make rs-radio` (save the standard radio settings and restart), for a
- * board that already runs the firmware.
- */
 /** The name this feature holds the board under (shared/lib/busy). */
 export const BOARD_TOOL_JOB = "board-tool";
 
-const messageOf = (error: unknown) =>
-  error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-
+/**
+ * The fork's `make rs-hash` (store the hash of the firmware the board
+ * runs) and `make rs-radio` (save the standard radio settings and
+ * restart), on the board connected in step 1. Only for a board that
+ * answered there: the tools talk to the running firmware.
+ */
 export const useBoardTool = () => {
   const devices = useDevices();
   const connection = useBoardConnection();
@@ -97,7 +96,7 @@ export const useBoardTool = () => {
         status: "failed",
         tool,
         code: error instanceof BoardError ? error.code : "unknown",
-        detail: messageOf(error),
+        detail: errorMessage(error),
       });
     } finally {
       await session.close();

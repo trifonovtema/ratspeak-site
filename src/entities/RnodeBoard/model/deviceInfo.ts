@@ -1,4 +1,4 @@
-import { bytesEqual, uint32BE } from "@/shared/lib/bytes.ts";
+import { bytesEqual, readUint32BE, uint32BE } from "@/shared/lib/bytes.ts";
 import { md5 } from "@/shared/lib/md5.ts";
 
 /*
@@ -46,9 +46,6 @@ export type DeviceInfo =
   | { state: "missing" }
   /** Locked but invalid, or for another board: only an erase clears it. */
   | { state: "invalid"; product: number; model: number };
-
-const readUint32BE = (bytes: Uint8Array, offset: number) =>
-  new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0);
 
 /**
  * Reads the block from a ROM_READ payload. A payload shorter than the

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { bytesEqual, fromHex, isSha256Hex, toHex, uint32BE } from "./bytes.ts";
+import {
+  bytesEqual,
+  fromHex,
+  isSha256Hex,
+  readUint32BE,
+  toHex,
+  uint32BE,
+} from "./bytes.ts";
 
 describe("bytes", () => {
   it("round-trips hex", () => {
@@ -26,6 +33,13 @@ describe("bytes", () => {
       true,
     );
     expect(bytesEqual(new Uint8Array([1, 2]), new Uint8Array([1]))).toBe(false);
+  });
+
+  it("reads back a big-endian 32-bit number", () => {
+    expect(readUint32BE(uint32BE(868_825_000))).toBe(868_825_000);
+    expect(readUint32BE(new Uint8Array([9, 0xff, 0, 0, 0x01]), 1)).toBe(
+      0xff000001,
+    );
   });
 
   it("recognises a lowercase SHA-256 hex digest", () => {
