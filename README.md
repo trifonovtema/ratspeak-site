@@ -10,8 +10,9 @@ It does two things:
   and Bluetooth pairings, or install fresh after erasing everything, then
   store the firmware hash and check the board, as the firmware fork's
   `make rs-flash` / `make rs-bootstrap` do.
-- **Download the apps**: the Android APK and the macOS app (GitHub Release
-  assets), with install help; iPhone is explained (TestFlight later).
+- **Download the apps**: the Android APK and the macOS app, served by the
+  site itself with a GitHub Release mirror, with install help; iPhone is
+  explained (TestFlight later).
 
 English and Russian, chosen from the browser's languages, with a switch.
 Default domain: `rns.trifonovtema.ru`, on the same server as tema-slalom.
@@ -49,7 +50,8 @@ make dev-mock         # the same with the e2e fixture release and a simulated bo
 ```
 
 `make dev` serves the release that `make release` staged last
-(`release/out/LATEST`) under `/releases/local/`, so a real board can be
+(`release/out/LATEST`) under `/firmware/` and `/files/`, the paths the
+production server uses (`config/releasesPlugin.ts`), so a real board can be
 flashed from `http://localhost` (a secure context, like HTTPS). Without a
 staged release the Flash page says nothing is published yet.
 
@@ -73,8 +75,9 @@ make check            # all of the above plus the build
   commands, keeps an EEPROM and hash like the firmware, drops off USB on
   restart and comes back as a new port.
 - e2e specs (`e2e/`) build the site with `--mode e2e`
-  (`.env.e2e`: fixture release from `e2e/fixtures/release`, simulated
-  board) and serve it with `vite preview` on port 4175.
+  (`.env.e2e`: simulated board; the fixture release in
+  `e2e/fixtures/release` is served under `/firmware/` and `/files/`) and
+  serve it with `vite preview` on port 4175.
 
 ## Build
 
@@ -83,45 +86,49 @@ make build            # dist/
 make preview          # http://localhost:4173
 ```
 
-The production build reads the release index from `VITE_RELEASE_INDEX_URL`
-(`.env`): `https://raw.githubusercontent.com/trifonovtema/ratspeak-site/firmware/latest.json`.
-Override it in `.env.local` or the environment if the repository lives
-elsewhere (and set `GITHUB_REPO` for `make release` to match).
+The site reads the release index from `VITE_RELEASE_INDEX_URL` (`.env`):
+`/firmware/latest.json` on its own origin. `make release` writes GitHub
+mirror links for `GITHUB_REPO` (default `trifonovtema/ratspeak-site`).
 
 ## Releases
 
 ### Where the files live
 
-| What                                                                         | Where                                           | Why                                                                                                                                 |
-| ---------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Firmware images (bootloader, partitions, boot_app0, app) and `manifest.json` | orphan branch `firmware`, one directory per tag | The flasher must `fetch()` them. raw.githubusercontent.com sends `Access-Control-Allow-Origin: *`; GitHub Release downloads do not. |
-| `latest.json`                                                                | root of the `firmware` branch                   | Says which release is newest.                                                                                                       |
-| APK, macOS zip, firmware source archive, Ratspeak license                    | GitHub Release assets                           | Downloaded by plain links: no CORS needed.                                                                                          |
+Everything the site uses comes from **its own server**:
+raw.githubusercontent.com and GitHub release downloads are often slow or
+blocked in Russia. GitHub keeps the source of truth and a mirror.
 
-The `firmware` branch never merges into `main`, and `main` holds no binaries.
+| What                                                      | On the site's server    | On GitHub                            |
+| --------------------------------------------------------- | ----------------------- | ------------------------------------ |
+| `latest.json` (newest release)                            | `/firmware/latest.json` | root of the orphan branch `firmware` |
+| `manifest.json`, bootloader, partitions, boot_app0, app   | `/firmware/<tag>/`      | `<tag>/` on the branch `firmware`    |
+| APK, macOS zip, firmware source archive, Ratspeak license | `/files/<tag>/`         | assets of the GitHub Release `<tag>` |
+
+The `firmware` branch never merges into `main`, and `main` holds no
+binaries. The downloads are not on the branch (the APK is near GitHub's
+100 MB file limit).
 
 ### How the flasher finds the newest firmware
 
-1. It fetches `latest.json` by branch name:
-   `https://raw.githubusercontent.com/<repo>/firmware/latest.json`.
-2. `latest.json` names the manifest by a URL **pinned to a commit**:
-   `{"schema":1,"version":"v2026.12.13","manifest":"https://raw.githubusercontent.com/<repo>/<sha>/v2026.12.13/manifest.json"}`.
-3. The manifest names the images relative to itself, so they are pinned to
-   the same commit, with their size, SHA-256 and flash offset. The site
-   refuses a manifest with other offsets than flash.sh's
-   (0x0, 0x8000, 0xe000, 0x10000) or an app larger than the app partition.
-4. Before writing, every image is downloaded and checked against its
+1. It fetches `/firmware/latest.json`:
+   `{"schema":1,"version":"v2026.12.13","manifest":"v2026.12.13/manifest.json"}`.
+2. The manifest names the images relative to itself, with their size,
+   SHA-256 and flash offset. The site refuses a manifest with other offsets
+   than flash.sh's (0x0, 0x8000, 0xe000, 0x10000) or an app larger than the
+   app partition. Downloads are named `/files/<tag>/<name>`, each with a
+   `mirror` URL on GitHub that the Downloads page links as "Mirror: GitHub".
+3. Before writing, every image is downloaded and checked against its
    SHA-256, and the app's embedded hash (its last 32 bytes) against the
    manifest's `appHash`. Nothing is written if any check fails.
 
-raw.githubusercontent.com caches a branch URL for about five minutes: a new
-release may show up a few minutes late, but the site never mixes files of
-two releases, because everything after `latest.json` is addressed by commit.
+A `<tag>/` directory never changes once written, so the server caches it
+for a year; `latest.json` is `no-cache` and is written last, in one rename,
+so a visitor gets one whole release or the previous one, never a mix.
 
 ### Making a release
 
 ```bash
-make release                       # or: TAG=v2026.12.13 GITHUB_REPO=owner/name make release
+make release                       # or: TAG=v2026.12.13 make release
 ```
 
 `scripts/release.sh`:
@@ -135,26 +142,27 @@ make release                       # or: TAG=v2026.12.13 GITHUB_REPO=owner/name 
 3. Archives rnode-urns at that commit:
    `rnode-urns-<sha12>-source.tar.gz` (the GPL source of the binaries).
 4. Copies the APK (`../dist/Tema-Ratspeak-<version>.apk`, else the debug
-   APK), zips the macOS app with `ditto` (release bundle, else debug) and
-   copies Ratspeak's `LICENSE` as `Ratspeak-LICENSE.txt`.
-5. Writes `release/out/<tag>/firmware/manifest.json`, the assets to
-   `release/out/<tag>/assets/` and `release/out/<tag>/notes.md`.
-6. In a worktree of the `firmware` branch (`release/firmware-worktree`,
-   created as an orphan branch the first time) commits `<tag>/`, then
-   commits `latest.json` pointing at that first commit.
+   APK), zips the macOS app with `ditto` (the release bundle from
+   `make mac-release` in the Ratspeak fork as `Tema-Ratspeak-<version>-macos.zip`,
+   else the debug bundle as `…-macos-debug.zip`, shown as a test build)
+   and copies Ratspeak's `LICENSE` as `Ratspeak-LICENSE.txt`.
+5. Writes `release/out/<tag>/firmware/manifest.json`, the downloads to
+   `release/out/<tag>/assets/`, `release/out/<tag>/latest.json` and
+   `release/out/<tag>/notes.md`, and the tag to `release/out/LATEST`.
+6. Commits `<tag>/` and `latest.json` to the `firmware` branch in a local
+   worktree (`release/firmware-worktree`; the branch is created as an
+   orphan the first time).
 7. Prints, and does not run, the commands to publish:
 
    ```bash
-   gh release create <tag> --repo <repo> --title "Ratspeak LoRa <tag>" \
-       --notes-file release/out/<tag>/notes.md release/out/<tag>/assets/*
+   make deploy-firmware                       # the site's own copy
+   gh release create <tag> --repo trifonovtema/ratspeak-site \
+       --title "Ratspeak LoRa <tag>" --notes-file release/out/<tag>/notes.md \
+       release/out/<tag>/assets/*             # GitHub: source of truth, mirror
    git push origin firmware
    ```
 
-   Run them in that order: the release assets exist before `latest.json`
-   points the site at them.
-
 Artifacts that are missing (no APK, no Mac app) are listed and left out.
-To roll back, revert the last `latest.json` commit on `firmware` and push.
 
 ## Docker
 
@@ -167,10 +175,11 @@ make docker-save                   # linux/amd64 image into release/ratspeak-sit
 ```
 
 nginx runs as a non-root user on port 8080 inside, with the same headers as
-the host config: CSP (`connect-src` limited to the site and
-raw.githubusercontent.com), `Permissions-Policy: serial=(self)`, immutable
-caching for `/assets/`, `no-cache` and an SPA fallback for the rest. Bind it
-to 127.0.0.1 only; the host's nginx terminates TLS.
+the host config: CSP (`connect-src 'self'`), `Permissions-Policy:
+serial=(self)`, immutable caching for `/assets/`, `no-cache` and an SPA
+fallback for the rest. It holds no releases (`/firmware/` and `/files/` are
+404 inside): the host's nginx serves those. Bind it to 127.0.0.1 only; the
+host's nginx terminates TLS.
 
 ## Deploy
 
@@ -188,7 +197,14 @@ Ansible nginx role already installed nginx and certbot, the ACME webroot
   it, the last 3 builds kept;
 - **container mode**: the image loaded from `make docker-save`, compose
   project `ratspeak-site` in `/opt/ratspeak-site`, on
-  `127.0.0.1:8081`.
+  `127.0.0.1:8081`;
+- **releases, in both modes**: the release `make release` staged last,
+  uploaded from this machine to `/var/www/ratspeak-site/firmware/<tag>/`
+  and `/var/www/ratspeak-site/files/<tag>/`, every file checked against
+  the manifest's SHA-256 before and after the upload, then
+  `firmware/latest.json` written last; the newest 3 releases are kept.
+  The host's nginx serves them (`application/octet-stream` for `.bin`,
+  `no-cache` for `latest.json`, a year for `<tag>/` files).
 
 It never touches tema-slalom's nginx files, certificate, containers or
 compose project; it stops if another enabled site already serves the
@@ -219,7 +235,8 @@ before reloading, rolling the site file back if the test fails.
 
    and switches the site to HTTPS (HTTP redirects there).
 
-4. **Site**: `make deploy-check` (dry run with diffs), then `make deploy`.
+4. **Site and release**: `make release` (if not done), `make deploy-check`
+   (dry run with diffs), then `make deploy`.
 
 By hand instead of Ansible: copy the rendered
 `infra/ansible/roles/ratspeak_site/templates/site.conf.j2` to
@@ -227,46 +244,59 @@ By hand instead of Ansible: copy the rendered
 `sites-enabled`, run the certbot command above, `nginx -t`, then
 `systemctl reload nginx`; copy `dist/` into
 `/var/www/ratspeak-site/releases/<id>/` and
-`ln -sfn releases/<id> /var/www/ratspeak-site/current`.
+`ln -sfn releases/<id> /var/www/ratspeak-site/current`; copy
+`release/out/<tag>/firmware/*` to `/var/www/ratspeak-site/firmware/<tag>/`,
+`release/out/<tag>/assets/*` to `/var/www/ratspeak-site/files/<tag>/`, then
+`release/out/<tag>/latest.json` to `/var/www/ratspeak-site/firmware/`.
 
 ### Updates
 
-- **New firmware or apps**: `make release`, then the printed `gh release
-create` and `git push origin firmware`. The server needs no deploy: the
-  site reads `latest.json` from GitHub.
+- **New firmware or apps**: `make release`, then the printed
+  `make deploy-firmware` (the site switches to it at once), `gh release
+create` and `git push origin firmware`.
 - **Site changes**: `make deploy` (builds first). Container mode:
   `make docker-save` first and set `ratspeak_site_mode: container` in
   `infra/ansible/inventories/prod/group_vars/prod/main.yml`.
-- `ANSIBLE_ARGS="--tags site"` deploys only the files;
-  `--tags nginx` only the nginx site.
+- `ANSIBLE_ARGS="--tags site"` deploys only the site's files;
+  `--tags nginx` only the nginx site; `make deploy-firmware` only the
+  release.
+
+**Why upload from this machine and not fetch from GitHub on the server:**
+the release is staged here anyway, and github.com and its release
+downloads can be as slow from a Russian server as from a Russian visitor.
+The other way (the server downloads `<tag>/` from the `firmware` branch
+and the assets from the GitHub Release with `curl`, checks them against
+the manifest and switches `latest.json`) would need no upload bandwidth
+from your machine, but fails whenever GitHub is unreachable from the server.
 
 Ansible (`ansible-core`, builtin modules only) must be installed on the
 machine you deploy from; `make deploy-syntax` checks the playbook.
 
 ## Make targets
 
-| Target               | What it does                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------------- |
-| `make help`          | List of targets (the default)                                                               |
-| `make install`       | `pnpm install`                                                                              |
-| `make dev`           | Dev server on :5173 with the release from `release/out`                                     |
-| `make dev-mock`      | Dev server with the fixture release and a simulated board                                   |
-| `make lint`          | ESLint, Prettier check, TypeScript                                                          |
-| `make fmt`           | Prettier and ESLint fixes                                                                   |
-| `make test`          | Unit tests (vitest); `make test-watch`, `make coverage`                                     |
-| `make e2e`           | Playwright e2e in Chromium (`make e2e-install` first; `make e2e-ui` for the UI)             |
-| `make build`         | Production build into `dist/` (`make build-e2e`: the e2e build)                             |
-| `make preview`       | Serve `dist/` on :4173                                                                      |
-| `make check`         | lint, test, e2e and build: run before every push                                            |
-| `make release`       | Stage a release, commit firmware to the local `firmware` branch, print the publish commands |
-| `make docker-build`  | Build the nginx image                                                                       |
-| `make docker-run`    | Run it on `127.0.0.1:$SITE_PORT` (8081)                                                     |
-| `make docker-save`   | Save a linux/amd64 image for the container deploy                                           |
-| `make deploy-syntax` | `ansible-playbook --syntax-check`                                                           |
-| `make deploy-check`  | Build, then the deploy with `--check --diff`                                                |
-| `make deploy`        | Build, then deploy                                                                          |
-| `make deploy-cert`   | Only the nginx site and the certificate                                                     |
-| `make clean`         | Remove build and test output                                                                |
+| Target                 | What it does                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `make help`            | List of targets (the default)                                                               |
+| `make install`         | `pnpm install`                                                                              |
+| `make dev`             | Dev server on :5173 with the release from `release/out`                                     |
+| `make dev-mock`        | Dev server with the fixture release and a simulated board                                   |
+| `make lint`            | ESLint, Prettier check, TypeScript                                                          |
+| `make fmt`             | Prettier and ESLint fixes                                                                   |
+| `make test`            | Unit tests (vitest); `make test-watch`, `make coverage`                                     |
+| `make e2e`             | Playwright e2e in Chromium (`make e2e-install` first; `make e2e-ui` for the UI)             |
+| `make build`           | Production build into `dist/` (`make build-e2e`: the e2e build)                             |
+| `make preview`         | Serve `dist/` on :4173                                                                      |
+| `make check`           | lint, test, e2e and build: run before every push                                            |
+| `make release`         | Stage a release, commit firmware to the local `firmware` branch, print the publish commands |
+| `make docker-build`    | Build the nginx image                                                                       |
+| `make docker-run`      | Run it on `127.0.0.1:$SITE_PORT` (8081)                                                     |
+| `make docker-save`     | Save a linux/amd64 image for the container deploy                                           |
+| `make deploy-syntax`   | `ansible-playbook --syntax-check`                                                           |
+| `make deploy-check`    | Build, then the deploy with `--check --diff`                                                |
+| `make deploy`          | Build, then deploy the site, nginx config and the staged release                            |
+| `make deploy-firmware` | Upload only the staged release to the server                                                |
+| `make deploy-cert`     | Only the nginx site and the certificate                                                     |
+| `make clean`           | Remove build and test output                                                                |
 
 ## Flashing, step by step
 
@@ -305,7 +335,8 @@ display shows the signed-device logo.
 ## Testing on a real board
 
 1. In rnode-urns: `make rs-build` (so the build matches HEAD).
-2. Here: `make release`, then `make dev`.
+2. Here: `make release`, then `make dev` (it serves that release under
+   `/firmware/`, as the server will).
 3. Chrome or Edge on the computer with the board: open
    `http://localhost:5173/flash`.
 4. **Update**: choose "Update firmware", "Connect and flash", pick the
@@ -333,8 +364,8 @@ display shows the signed-device logo.
   `Ratspeak-LICENSE.txt` and the Downloads page links it and summarises its
   terms (no use in systems meant to harm people, no use for AI or
   machine-learning training data).
-- This site's own code has no license file yet (see the open questions in
-  the handover).
+- This **site's own code** is under the MIT License (`LICENSE`, "the
+  ratspeak-site contributors"); the footer says so.
 
 ## Layout
 

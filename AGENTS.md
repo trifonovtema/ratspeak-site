@@ -9,9 +9,15 @@ deployed.
 - A public static site (Vite, React 19, TypeScript, Tailwind 4,
   shadcn/Radix, react-router, i18next) on the same stack as
   `../../tema-slalom/front/tema-slalom`. No backend.
-- `main` holds the site. The orphan branch `firmware` holds firmware images
-  and manifests for the flasher and is written only by `scripts/release.sh`;
-  never merge it, never put binaries on `main`.
+- `main` holds the site. The orphan branch `firmware` (firmware images,
+  manifests, `latest.json`) and the GitHub Releases (APK, macOS zip,
+  firmware source, license) are the source of truth for releases, written
+  only by `scripts/release.sh` and the user's `gh`/`git push`; never merge
+  `firmware`, never put binaries on `main`.
+- The site serves every release from its own server (`/firmware/`,
+  `/files/`; `make deploy-firmware` uploads the staged one): GitHub is slow
+  or blocked in Russia, so it is only linked as a mirror. Do not make the
+  site fetch from GitHub.
 - The firmware is built in `../rnode-urns` (its own AGENTS.md) and the apps
   in `../Ratspeak`. This repo only reads their build output; do not change
   those repos from here.
@@ -27,6 +33,7 @@ make dev / make dev-mock     # real board via release/out / simulated board
 make lint test               # before every commit
 make check                   # lint, test, e2e, build: before every push
 make release                 # stage a release; prints the publish commands
+make deploy-firmware         # upload the staged release to the server (only when asked)
 make deploy-check            # dry run of the deploy (needs the vault)
 ```
 
@@ -76,8 +83,9 @@ make deploy-check            # dry run of the deploy (needs the vault)
   `dev:`), a body that explains why, one topic per commit, plus the
   co-author line your harness requires.
 - Do not push, create GitHub repos or releases, or deploy unless the user
-  asks. `make release` prints the `gh release create` and
-  `git push origin firmware` commands for the user to run.
+  asks. `make release` prints the `make deploy-firmware`,
+  `gh release create` and `git push origin firmware` commands for the user
+  to run.
 - The working tree may hold the user's uncommitted work: never use
   `git stash`, `git reset --hard`, `git checkout -- <path>`, `git clean` or
   `git restore`. To build another revision use `git worktree add`.
