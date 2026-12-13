@@ -19,7 +19,6 @@ export {
   type DeviceInfo,
 } from "./model/deviceInfo.ts";
 export {
-  invalidRadioSettings,
   radioSettingFrames,
   STANDARD_RADIO,
   type RadioSettings,

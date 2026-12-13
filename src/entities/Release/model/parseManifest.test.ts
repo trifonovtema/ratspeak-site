@@ -7,7 +7,7 @@ import {
 } from "./parseManifest.ts";
 
 const SHA = "a".repeat(64);
-const BASE = "https://rns.example/releases/latest/manifest.json";
+const BASE = "https://rns.example/firmware/v1/manifest.json";
 
 const file = (
   role: string,
@@ -40,7 +40,7 @@ const validManifest = () => ({
       file("boot_app0", "0xe000", 8192),
     ],
     source: {
-      url: "rnode-urns-804fed3-source.tar.gz",
+      url: "/files/v1/rnode-urns-804fed3-source.tar.gz",
       size: 1000,
       sha256: SHA,
     },
@@ -48,14 +48,14 @@ const validManifest = () => ({
   apps: [
     {
       platform: "android",
-      url: "Tema-Ratspeak-1.1.1.apk",
+      url: "/files/v1/Tema-Ratspeak-1.1.1.apk",
       version: "1.1.1",
       variant: "release",
       size: 46835123,
       sha256: SHA,
     },
   ],
-  notices: [{ url: "Ratspeak-LICENSE.txt", size: 100, sha256: SHA }],
+  notices: [{ url: "/files/v1/Ratspeak-LICENSE.txt", size: 100, sha256: SHA }],
 });
 
 describe("parseOffset", () => {
@@ -81,12 +81,12 @@ describe("parseManifest", () => {
     ]);
     expect(firmware?.files[3]).toMatchObject({
       name: "firmware.bin",
-      url: "https://rns.example/releases/latest/firmware.bin",
+      url: "https://rns.example/firmware/v1/firmware.bin",
       offset: 0x10000,
     });
     expect(firmware?.source.name).toBe("rnode-urns-804fed3-source.tar.gz");
     expect(result.manifest.notices[0].url).toBe(
-      "https://rns.example/releases/latest/Ratspeak-LICENSE.txt",
+      "https://rns.example/files/v1/Ratspeak-LICENSE.txt",
     );
     expect(apps[0]).toMatchObject({
       platform: "android",
@@ -210,18 +210,17 @@ describe("parseReleaseIndex", () => {
     expect(
       parseReleaseIndex(
         { schema: 1, version: "v1", manifest: "v1/manifest.json" },
-        "http://localhost:5173/releases/fixture/latest.json",
+        "http://localhost:5173/firmware/latest.json",
       ),
     ).toEqual({
       ok: true,
       version: "v1",
-      manifestUrl: "http://localhost:5173/releases/fixture/v1/manifest.json",
+      manifestUrl: "http://localhost:5173/firmware/v1/manifest.json",
     });
   });
 
-  it("keeps an absolute pinned manifest URL", () => {
-    const pinned =
-      "https://raw.githubusercontent.com/o/r/0123abc/v1/manifest.json";
+  it("keeps an absolute manifest URL", () => {
+    const pinned = "https://rns.example/firmware/v1/manifest.json";
     expect(
       parseReleaseIndex({ schema: 1, version: "v1", manifest: pinned }, BASE),
     ).toMatchObject({ manifestUrl: pinned });

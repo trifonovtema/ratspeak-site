@@ -262,8 +262,8 @@ export type IndexResult =
   | { ok: false; errors: string[] };
 
 /**
- * latest.json: `{ "schema": 1, "version": "v2026.12.13", "manifest": "<url>" }`,
- * the manifest URL absolute (pinned to a commit) or relative to the index.
+ * latest.json: `{ "schema": 1, "version": "v2026.12.13", "manifest": "v2026.12.13/manifest.json" }`,
+ * the manifest URL relative to the index (as release.sh writes it) or absolute.
  */
 export const parseReleaseIndex = (
   raw: unknown,

@@ -25,11 +25,11 @@ const appImage = async () => {
 describe("fetchRelease", () => {
   it("reports a missing release as not-found", async () => {
     await expect(
-      fetchRelease("/releases/latest.json", respond(null, 404)),
+      fetchRelease("/firmware/latest.json", respond(null, 404)),
     ).rejects.toMatchObject({ kind: "not-found" });
   });
 
-  it("follows latest.json to the manifest it pins", async () => {
+  it("follows latest.json to the manifest it names", async () => {
     const manifest = {
       schema: 1,
       version: "v1",
@@ -43,24 +43,24 @@ describe("fetchRelease", () => {
               JSON.stringify({
                 schema: 1,
                 version: "v1",
-                manifest: "https://raw.example/o/r/abc123/v1/manifest.json",
+                manifest: "v1/manifest.json",
               }),
             )
           : new Response(JSON.stringify(manifest)),
       ),
     );
     await expect(
-      fetchRelease("/releases/latest.json", fetchImpl),
+      fetchRelease("/firmware/latest.json", fetchImpl),
     ).resolves.toMatchObject({ version: "v1", firmware: null });
     expect(fetchImpl.mock.calls[1][0]).toBe(
-      "https://raw.example/o/r/abc123/v1/manifest.json",
+      new URL("/firmware/v1/manifest.json", location.href).href,
     );
   });
 
   it("refuses an invalid index", async () => {
     await expect(
       fetchRelease(
-        "/releases/latest.json",
+        "/firmware/latest.json",
         respond(JSON.stringify({ schema: 9 })),
       ),
     ).rejects.toMatchObject({ kind: "invalid-manifest" });

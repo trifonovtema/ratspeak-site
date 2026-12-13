@@ -14,7 +14,6 @@ export {
   parseReleaseIndex,
 } from "./model/parseManifest.ts";
 export {
-  appHashBytes,
   downloadVerified,
   fetchRelease,
   ReleaseError,

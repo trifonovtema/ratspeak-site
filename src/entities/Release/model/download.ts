@@ -1,4 +1,4 @@
-import { fromHex, toHex } from "@/shared/lib/bytes.ts";
+import { toHex } from "@/shared/lib/bytes.ts";
 import { sha256Hex } from "@/shared/lib/sha256.ts";
 
 import { parseManifest, parseReleaseIndex } from "./parseManifest.ts";
@@ -45,8 +45,9 @@ const fetchJson = async (url: string, fetchImpl: Fetch): Promise<unknown> => {
 };
 
 /**
- * The current release: latest.json names the manifest (on GitHub, by a URL
- * pinned to the commit that added it), the manifest names everything else.
+ * The current release: latest.json names the manifest (`<tag>/manifest.json`
+ * next to it, under /firmware/ on the site's own server), the manifest
+ * names everything else.
  * A ReleaseError with kind "not-found" when nothing is published yet.
  */
 export const fetchRelease = async (
@@ -136,5 +137,3 @@ export const verifyAppImageHash = async (
     );
   }
 };
-
-export const appHashBytes = (hex: string): Uint8Array => fromHex(hex);

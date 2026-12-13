@@ -208,13 +208,13 @@ export const en = {
     lead: "For a board that already runs this firmware. Disconnect the Ratspeak app from the board first.",
     hash: {
       title: "Store firmware hash",
-      text: "If the board shows no radio (hw=0 in the debug trace) and the app reconnects every ~20 s, its firmware hash is missing. This stores the hash of the firmware it runs (make rs-hash).",
+      text: "If the app connects to the board but keeps reconnecting about every 20 seconds and no messages go over the radio, the board is probably missing its firmware check. This repairs it for the firmware the board runs now, then restarts the board.",
       action: "Store firmware hash",
       done: "Firmware hash stored; the board restarted with its checks passing.",
     },
     radio: {
       title: "Standard radio settings",
-      text: "Saves the network's radio settings as the board's own and restarts it (make rs-radio). Every board and app must use the same settings, or they hear nothing.",
+      text: "Saves the network's radio settings on the board and restarts it. Every board and app must use the same settings, or they hear nothing.",
       action: "Apply standard settings",
       done: "Settings saved; the board restarted on them.",
       radioOff:

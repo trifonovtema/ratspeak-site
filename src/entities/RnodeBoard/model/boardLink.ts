@@ -25,7 +25,11 @@ import {
   RADIO_ON,
   RESET_BYTE,
 } from "./protocol.ts";
-import { radioSettingFrames, type RadioSettings } from "./radio.ts";
+import {
+  invalidRadioSettings,
+  radioSettingFrames,
+  type RadioSettings,
+} from "./radio.ts";
 
 /*
  * RNode operations over an open USB link, ported from the firmware fork's
@@ -187,6 +191,10 @@ export const applyRadioSettings = async (
   settings: RadioSettings,
   options: LinkOptions = {},
 ): Promise<RadioResult> => {
+  const invalid = invalidRadioSettings(settings);
+  if (invalid.length > 0) {
+    throw new RangeError(`radio settings out of range: ${invalid.join(", ")}`);
+  }
   for (const [command, payload] of radioSettingFrames(settings)) {
     await send(link, command, payload);
     await sleep(scaled(300, options));

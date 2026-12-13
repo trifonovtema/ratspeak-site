@@ -2,8 +2,8 @@
 # Ratspeak LoRa site ({{ ratspeak_site_mode }} mode) on {{ ratspeak_site_domain }}.
 # Written by ratspeak-site/infra/ansible; tema-slalom's sites are separate.
 #
-# IPv4 only and `listen 443 ssl http2` (not `http2 on;`), as tema-slalom's
-# site: nginx 1.24 on Ubuntu 24.04 has no `http2` directive.
+# IPv4 only and `listen 443 ssl http2` (not `http2 on;`), like the other
+# sites on the host: older nginx releases have no `http2` directive.
 {% macro security_headers() %}
         add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'" always;
         add_header X-Frame-Options "DENY" always;
