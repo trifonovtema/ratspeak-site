@@ -79,6 +79,13 @@ make check            # all of the above plus the build
   `e2e/fixtures/release` is served under `/firmware/` and `/files/`) and
   serve it with `vite preview` on port 4175.
 
+**CI** (`.github/workflows/ci.yml`, GitHub Actions) runs on every push and
+pull request with read-only permissions: `pnpm install --frozen-lockfile`
+(pnpm store cached), lint, unit tests, the Playwright e2e suite in
+Chromium (cached in `.playwright`), the build, and `make deploy-syntax`
+with ansible-core. Actions are pinned to exact versions. It deploys and
+releases nothing.
+
 ## Build
 
 ```bash

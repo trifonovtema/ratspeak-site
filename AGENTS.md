@@ -53,6 +53,10 @@ make deploy-check            # dry run of the deploy (needs the vault)
    playbook against a server unless the user asks.
 5. Docs: update `README.md` when commands, the release format or the
    deploy change.
+6. CI (`.github/workflows/ci.yml`) runs `make check`'s steps and
+   `make deploy-syntax` on every push and pull request. Keep it read-only
+   (`permissions: contents: read`), with actions pinned to exact versions;
+   it must never deploy, release or reach a server.
 
 ## Code rules
 
