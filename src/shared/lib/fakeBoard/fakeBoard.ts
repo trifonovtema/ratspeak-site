@@ -226,6 +226,12 @@ export class FakeBoard {
   /** Every KISS frame the host sent, for assertions. */
   readonly received: KissFrame[] = [];
   private booted = true;
+  /**
+   * device_validate_partitions() ran at the last boot: the firmware hashes
+   * its own image only in device_init(), which needs valid device info.
+   * Until then it reports a running hash of zeros.
+   */
+  private runningHashKnown = false;
   private readonly decoder = new KissDecoder();
 
   constructor(scenario: FakeBoardScenario = {}) {
@@ -250,6 +256,7 @@ export class FakeBoard {
       this.eeprom[ADDR_INFO_LOCK] = INFO_LOCK_BYTE;
     }
     if (this.scenario.firmwareHashStored) this.targetHash = this.runningHash;
+    this.runningHashKnown = this.deviceInfoValid;
     this.port = this.newPort();
   }
 
@@ -314,6 +321,7 @@ export class FakeBoard {
     }
     setTimeout(() => {
       this.booted = true;
+      this.runningHashKnown = this.deviceInfoValid;
     }, bootMs);
   }
 
@@ -375,7 +383,12 @@ export class FakeBoard {
         break;
       case CMD.HASHES:
         if (first === 0x01) this.reply(CMD.HASHES, [1, ...this.targetHash]);
-        if (first === 0x02) this.reply(CMD.HASHES, [2, ...this.runningHash]);
+        if (first === 0x02) {
+          const hash = this.runningHashKnown
+            ? this.runningHash
+            : new Uint8Array(32);
+          this.reply(CMD.HASHES, [2, ...hash]);
+        }
         break;
       case CMD.FW_HASH:
         if (payload.length === 32) {

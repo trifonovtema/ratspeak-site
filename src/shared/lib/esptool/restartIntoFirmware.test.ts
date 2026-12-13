@@ -27,9 +27,13 @@ describe("restartIntoFirmware", () => {
     expect(calls).toEqual(["D0", "R1", "W200", "R0", "W200"]);
   });
 
-  it("ignores the port vanishing as the chip restarts", async () => {
+  it("reports the port vanishing as the chip restarts, without failing", async () => {
     const { calls, lines, wait } = recorder("R0");
-    await expect(restartIntoFirmware(lines, wait)).resolves.toBeUndefined();
+    const logged: string[] = [];
+    await expect(
+      restartIntoFirmware(lines, wait, (line) => logged.push(line)),
+    ).resolves.toBeUndefined();
     expect(calls).toEqual(["D0", "R1", "W200", "R0", "W200"]);
+    expect(logged).toEqual(["restart signal not sent fully (port lost)"]);
   });
 });

@@ -70,7 +70,7 @@ export const esptoolWriter: ImageWriter = {
       });
       onStage("restarting");
       onLog?.("Restarting into the firmware (EN low 200 ms, IO0 high)...");
-      await restartIntoFirmware(transport);
+      await restartIntoFirmware(transport, undefined, onLog);
       return { chip };
     } finally {
       await transport.disconnect().catch(() => undefined);

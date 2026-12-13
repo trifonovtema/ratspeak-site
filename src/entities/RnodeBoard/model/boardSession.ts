@@ -144,7 +144,10 @@ export const storeFirmwareHash = async (
   { requireRunning = false }: { requireRunning?: boolean } = {},
 ): Promise<StoreHashResult> => {
   const options = { timeScale: session.timeScale };
-  const running = await readRunningFirmwareHash(session.link, options);
+  const reported = await readRunningFirmwareHash(session.link, options);
+  // All zeros: the board has not hashed its image yet (it does so only when
+  // it boots with valid device info), so it says nothing either way.
+  const running = reported?.some((byte) => byte !== 0) ? reported : null;
   const runningMatches = running ? bytesEqual(running, digest) : null;
   if (requireRunning && runningMatches === false) {
     throw new BoardError("firmware-mismatch");

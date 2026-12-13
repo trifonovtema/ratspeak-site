@@ -96,6 +96,20 @@ describe("storeFirmwareHash", () => {
     ).rejects.toMatchObject({ code: "firmware-mismatch" });
     await session.close();
   });
+
+  it("does not call a board that has not hashed its image yet a mismatch", async () => {
+    // Without device info at boot the firmware reports a hash of zeros.
+    const { session } = setup({
+      provisioned: false,
+      firmwareHashStored: false,
+    });
+    await session.connect();
+    const result = await storeFirmwareHash(session, FAKE_OLD_FIRMWARE_HASH, {
+      requireRunning: true,
+    });
+    expect(result).toEqual({ runningMatches: null });
+    await session.close();
+  });
 });
 
 describe("device info and radio over the link", () => {

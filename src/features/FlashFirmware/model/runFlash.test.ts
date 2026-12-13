@@ -122,6 +122,22 @@ describe("runFlash", () => {
     });
   });
 
+  it("restarts a freshly installed board after its device info, so it checks the running hash", async () => {
+    const { events, state, hash } = await flash("fresh");
+    expect(state.status).toBe("done");
+    const lines = events.flatMap((e) => (e.type === "log" ? [e.line] : []));
+    const restartAt = lines.indexOf(
+      "restarting so the board checks its new device info",
+    );
+    expect(restartAt).toBeGreaterThan(
+      lines.findIndex((l) => l.startsWith("device info written")),
+    );
+    expect(
+      lines.slice(restartAt).some((l) => l.startsWith("firmware hash stored")),
+    ).toBe(true);
+    expect(hash).toHaveLength(32);
+  });
+
   it("leaves the saved radio settings alone on an update", async () => {
     const { board, state } = await flash("update");
     expect(state.steps.radio).toBeUndefined();
