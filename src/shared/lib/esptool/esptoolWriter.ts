@@ -1,5 +1,6 @@
 import { toHex } from "../bytes.ts";
 import { md5 } from "../md5.ts";
+import { restartIntoFirmware } from "./restartIntoFirmware.ts";
 import {
   BootloaderConnectError,
   WrongChipError,
@@ -68,7 +69,8 @@ export const esptoolWriter: ImageWriter = {
         calculateMD5Hash: (image) => toHex(md5(image)),
       });
       onStage("restarting");
-      await loader.after("hard_reset");
+      onLog?.("Restarting into the firmware (EN low 200 ms, IO0 high)...");
+      await restartIntoFirmware(transport);
       return { chip };
     } finally {
       await transport.disconnect().catch(() => undefined);
