@@ -11,3 +11,9 @@ pnpm-lock.yaml
 
 # Staged release artifacts
 release/out
+
+# nginx snippets: Prettier would wrap them as prose and break the headers
+*.inc
+
+# Local preview config (not part of the repo)
+.claude/launch.json
