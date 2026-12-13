@@ -22,11 +22,14 @@
 
     # Releases, in both modes: copied by the firmware tasks, served here.
     # latest.json changes with every release: checked on every visit.
+    # Public files: the Ratspeak app reads latest.json and the manifest from
+    # its own origin to check for updates, so any origin may fetch them.
     location = /firmware/latest.json {
         alias {{ ratspeak_site_root }}/firmware/latest.json;
         types { application/json json; }
 {{ security_headers() }}
         add_header Cache-Control "no-cache" always;
+        add_header Access-Control-Allow-Origin "*" always;
     }
 
     # <tag>/ directories never change once written: cache them for good
@@ -39,6 +42,7 @@
         }
 {{ security_headers() }}
         add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header Access-Control-Allow-Origin "*";
     }
 
     # APK, macOS zip, firmware source, license.

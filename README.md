@@ -141,6 +141,10 @@ A `<tag>/` directory never changes once written, so the server caches it
 for a year; `latest.json` is `no-cache` and is written last, in one rename,
 so a visitor gets one whole release or the previous one, never a mix.
 
+Everything under `/firmware/` is sent with `Access-Control-Allow-Origin: *`:
+the Tema Ratspeak app checks for updates by reading `latest.json` and the
+manifest's `apps` from its own origin.
+
 ### Making a release
 
 ```bash
