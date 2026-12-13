@@ -170,7 +170,7 @@ The image is optional (the recommended deploy needs no container):
 
 ```bash
 make docker-build                  # ratspeak-site:local
-make docker-run                    # http://127.0.0.1:8081 (SITE_PORT=8082 make docker-run)
+make docker-run                    # http://127.0.0.1:8081, read-only as on the server (SITE_PORT=8082 make docker-run)
 make docker-save                   # linux/amd64 image into release/ratspeak-site-image.tar
 ```
 

@@ -9,8 +9,11 @@ services:
     ports:
       - "127.0.0.1:{{ ratspeak_site_container_port }}:8080"
     read_only: true
+    # nginx runs as uid/gid 101 (USER nginx in the image): a plain tmpfs is
+    # root's, and nginx could not create its temp directories there.
+    # make docker-run uses the same flags.
     tmpfs:
-      - /tmp
-      - /var/cache/nginx
+      - /tmp:uid=101,gid=101,mode=0755
+      - /var/cache/nginx:uid=101,gid=101,mode=0755
     security_opt:
       - no-new-privileges:true

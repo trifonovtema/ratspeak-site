@@ -94,8 +94,15 @@ release:
 docker-build:
 	docker build -t $(IMAGE) .
 
+# The same restrictions as the server's compose file (templates/compose.yml.j2),
+# so a local run fails the way production would.
+DOCKER_RUN_FLAGS := --read-only \
+	--tmpfs /tmp:uid=101,gid=101,mode=0755 \
+	--tmpfs /var/cache/nginx:uid=101,gid=101,mode=0755 \
+	--security-opt no-new-privileges:true
+
 docker-run:
-	docker run --rm -p 127.0.0.1:$(SITE_PORT):8080 $(IMAGE)
+	docker run --rm $(DOCKER_RUN_FLAGS) -p 127.0.0.1:$(SITE_PORT):8080 $(IMAGE)
 
 docker-save:
 	mkdir -p release
