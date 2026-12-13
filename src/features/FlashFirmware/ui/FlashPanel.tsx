@@ -29,22 +29,26 @@ import { FlashResult } from "./FlashResult.tsx";
  */
 export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
   const { t } = useTranslation();
-  const connection = useBoardConnection();
+  const { state: board } = useBoardConnection();
   const probe: BoardProbe | null =
-    connection.state.status === "connected" ? connection.state.probe : null;
+    board.status === "connected" ? board.probe : null;
+  const boardId =
+    board.status === "connected" ||
+    board.status === "inUse" ||
+    board.status === "connecting"
+      ? board.boardId
+      : null;
   const recommendation = probe ? recommendMode(probe, firmware.appHash) : null;
-  // The user's own choice holds for the board as it was when they chose;
-  // a new answer from the board brings the recommendation back.
+  // A choice (the user's, or the mode a flash ran with) holds for the board
+  // it was made for, through the flash's restarts and reconnects; Connect
+  // or "Check again" brings the recommendation back.
   const [choice, setChoice] = useState<{
-    probe: BoardProbe | null;
+    boardId: number | null;
     mode: FlashMode;
   } | null>(null);
-  const mode: FlashMode =
-    choice && choice.probe === probe
-      ? choice.mode
-      : (recommendation?.mode ?? "update");
-  const setMode = (next: FlashMode) => setChoice({ probe, mode: next });
-  const [confirmingFresh, setConfirmingFresh] = useState(false);
+  const [confirming, setConfirming] = useState<"otherBoard" | "fresh" | null>(
+    null,
+  );
   const {
     state,
     busy,
@@ -55,10 +59,23 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
     stopWaitingForPort,
   } = useFlashFirmware(firmware);
   const finished = state.status === "done" || state.status === "failed";
+  const chosen = choice?.boardId === boardId ? choice.mode : null;
+  const mode: FlashMode | null =
+    busy && state.plan
+      ? state.plan.mode
+      : (chosen ?? (recommendation ? recommendation.mode : "update"));
+  const setMode = (next: FlashMode) => setChoice({ boardId, mode: next });
+  const otherBoard = recommendation?.reason === "otherBoard";
 
+  const run = (next: FlashMode) => {
+    setChoice({ boardId, mode: next });
+    void start(next);
+  };
   const onStart = () => {
-    if (mode === "fresh") setConfirmingFresh(true);
-    else void start("update");
+    if (!mode) return;
+    if (otherBoard) setConfirming("otherBoard");
+    else if (mode === "fresh") setConfirming("fresh");
+    else run("update");
   };
 
   return (
@@ -71,14 +88,17 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
       </h2>
       {recommendation && !busy && (
         <Alert
+          variant={recommendation.mode ? "default" : "destructive"}
           data-testid="flash-recommendation"
-          data-mode={recommendation.mode}
+          data-mode={recommendation.mode ?? "none"}
           data-reason={recommendation.reason}
         >
           <AlertTitle>
-            {t("flash.recommend.title", {
-              mode: t(`flash.mode.${recommendation.mode}.title`),
-            })}
+            {recommendation.mode
+              ? t("flash.recommend.title", {
+                  mode: t(`flash.mode.${recommendation.mode}.title`),
+                })
+              : t("flash.recommend.otherBoardTitle")}
           </AlertTitle>
           <AlertDescription>
             <p>{t(`flash.recommend.${recommendation.reason}`)}</p>
@@ -95,7 +115,7 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
         <Button
           size="lg"
           onClick={onStart}
-          disabled={busy || blocked || !connected}
+          disabled={busy || blocked || !connected || !mode}
         >
           {finished ? t("flash.startAgain") : t("flash.start")}
         </Button>
@@ -142,7 +162,45 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
         <FlashResult state={state} />
       </div>
 
-      <AlertDialog open={confirmingFresh} onOpenChange={setConfirmingFresh}>
+      <AlertDialog
+        open={confirming === "otherBoard"}
+        onOpenChange={(open) => !open && setConfirming(null)}
+      >
+        <AlertDialogContent data-testid="confirm-other-board">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("flash.confirmOtherBoard.title")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("flash.confirmOtherBoard.text")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>
+              {t("flash.confirmOtherBoard.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                // A fresh install still asks its own question next.
+                event.preventDefault();
+                if (mode === "fresh") {
+                  setConfirming("fresh");
+                } else {
+                  setConfirming(null);
+                  run("update");
+                }
+              }}
+            >
+              {t("flash.confirmOtherBoard.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={confirming === "fresh"}
+        onOpenChange={(open) => !open && setConfirming(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("flash.confirmFresh.title")}</AlertDialogTitle>
@@ -154,7 +212,7 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
             <AlertDialogCancel>
               {t("flash.confirmFresh.cancel")}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={() => void start("fresh")}>
+            <AlertDialogAction onClick={() => run("fresh")}>
               {t("flash.confirmFresh.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>

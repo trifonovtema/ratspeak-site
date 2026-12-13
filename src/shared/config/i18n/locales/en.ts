@@ -130,6 +130,12 @@ export const en = {
     start: "Flash",
     step2: "Step 2: flash",
     connectFirst: "Connect the board first (step 1).",
+    confirmOtherBoard: {
+      title: "Flash a board that is not a Heltec V4?",
+      text: "The board reports another model. This firmware is made for the Heltec WiFi LoRa 32 V4 only and may not run on this board at all.",
+      cancel: "Don't flash",
+      confirm: "Flash it anyway",
+    },
     recommend: {
       title: "Recommended: {{mode}}",
       sameFirmware:
@@ -138,8 +144,9 @@ export const en = {
         "The board runs Ratspeak/RNode firmware. An update replaces it and keeps the settings and Bluetooth pairings.",
       noAnswer:
         "The board did not answer, so it is new, blank or runs other firmware (or an app holds it, see above). A fresh install sets it up from scratch.",
+      otherBoardTitle: "Not a Heltec V4: do not flash this board",
       otherBoard:
-        "The board reports another model than a Heltec V4. Check that it is the right board; a fresh install replaces whatever it runs.",
+        "This firmware is only for the Heltec WiFi LoRa 32 V4, and this board reports another model. Flashing would replace its working firmware with one that does not fit it. If you are sure it is a Heltec V4, choose a mode yourself; the site asks once more.",
       deviceInfoMissing:
         "The board has no device info. A fresh install sets it up whole: device info, firmware check and the network's radio settings.",
       deviceInfoInvalid:

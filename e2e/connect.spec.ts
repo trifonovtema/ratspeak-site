@@ -139,6 +139,41 @@ test("a board held by the app over Bluetooth is explained, and checked again", a
   await expect(recommendation(page)).toHaveAttribute("data-mode", "update");
 });
 
+test("another board model is not flashed without asking twice", async ({
+  page,
+}) => {
+  await useBoard(page, { boardModel: 0x10 });
+  await page.goto("/flash");
+  await connectBoard(page);
+  await expect(recommendation(page)).toHaveAttribute("data-mode", "none");
+  await expect(recommendation(page)).toHaveAttribute(
+    "data-reason",
+    "otherBoard",
+  );
+  await expect(recommendation(page)).toContainText("do not flash this board");
+  // Nothing is chosen for it, so there is nothing to flash yet.
+  await expect(page.locator("#flash-mode-update")).not.toBeChecked();
+  await expect(page.locator("#flash-mode-fresh")).not.toBeChecked();
+  await expect(flashButton(page)).toBeDisabled();
+
+  // A fresh install asks about the board, then about erasing.
+  await page.locator("#flash-mode-fresh").check();
+  await flashButton(page).click();
+  const other = page.getByTestId("confirm-other-board");
+  await expect(other).toContainText("Heltec WiFi LoRa 32 V4 only");
+  await other.getByRole("button", { name: "Flash it anyway" }).click();
+  const erase = page.getByRole("alertdialog");
+  await expect(erase).toContainText("cannot be undone");
+  await erase.getByRole("button", { name: "Cancel" }).click();
+
+  await page.locator("#flash-mode-update").check();
+  await flashButton(page).click();
+  await other.getByRole("button", { name: "Don't flash" }).click();
+  await expect(other).toBeHidden();
+  await expect(page.getByTestId("flash-steps")).toHaveCount(0);
+  expect(await boardState(page)).toMatchObject({ erased: 0, boots: 0 });
+});
+
 test("the board is told the site has gone when it lets go", async ({
   page,
 }) => {

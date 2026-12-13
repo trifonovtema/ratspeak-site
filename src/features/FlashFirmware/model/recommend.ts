@@ -9,7 +9,11 @@ export type RecommendReason =
   | "otherFirmware"
   /** No answer over USB: blank, other firmware, or an app holds it. */
   | "noAnswer"
-  /** It answers, but reports another board model. */
+  /**
+   * It answers, but reports another board model (e.g. a Heltec V3 running
+   * its own RNode firmware): this firmware is not for it, so nothing is
+   * recommended or preselected.
+   */
   | "otherBoard"
   /** It answers, but has no device info: a fresh install sets the board up whole. */
   | "deviceInfoMissing"
@@ -17,7 +21,8 @@ export type RecommendReason =
   | "deviceInfoInvalid";
 
 export interface Recommendation {
-  mode: FlashMode;
+  /** null: do not flash this board; any choice needs an explicit confirmation. */
+  mode: FlashMode | null;
   reason: RecommendReason;
 }
 
@@ -27,8 +32,7 @@ export const recommendMode = (
   releaseAppHash: string | null,
 ): Recommendation => {
   if (!probe.answered) return { mode: "fresh", reason: "noAnswer" };
-  if (probe.isHeltecV4 === false)
-    return { mode: "fresh", reason: "otherBoard" };
+  if (probe.isHeltecV4 === false) return { mode: null, reason: "otherBoard" };
   if (probe.deviceInfo?.state === "invalid")
     return { mode: "fresh", reason: "deviceInfoInvalid" };
   if (probe.deviceInfo?.state === "missing")

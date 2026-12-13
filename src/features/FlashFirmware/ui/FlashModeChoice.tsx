@@ -12,7 +12,8 @@ export const FlashModeChoice = ({
   disabled,
   recommended,
 }: {
-  value: FlashMode;
+  /** null: nothing chosen yet (nothing is preselected for another board). */
+  value: FlashMode | null;
   onChange: (mode: FlashMode) => void;
   disabled?: boolean;
   /** The mode recommended for the connected board, marked with a badge. */
@@ -30,7 +31,7 @@ export const FlashModeChoice = ({
       </legend>
       <RadioGroup
         aria-label={t("flash.mode.legend")}
-        value={value}
+        value={value ?? ""}
         onValueChange={(mode) => onChange(mode as FlashMode)}
         disabled={disabled}
         className="gap-3 md:grid-cols-2"

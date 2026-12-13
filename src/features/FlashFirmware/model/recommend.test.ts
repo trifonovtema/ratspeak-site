@@ -63,10 +63,10 @@ describe("recommendMode", () => {
     ).toEqual({ mode: "fresh", reason: "deviceInfoInvalid" });
   });
 
-  it("installs fresh on another board model", () => {
+  it("recommends nothing for another board model", () => {
     expect(
       recommendMode({ ...working, isHeltecV4: false, boardModel: 0x10 }, HASH),
-    ).toEqual({ mode: "fresh", reason: "otherBoard" });
+    ).toEqual({ mode: null, reason: "otherBoard" });
   });
 
   it("keeps to an update when the device info could not be read", () => {

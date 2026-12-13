@@ -70,6 +70,57 @@ test("fresh install asks first, erases, and gives the board device info", async 
   });
 });
 
+test("a chosen fresh install stays chosen while it runs and after", async ({
+  page,
+}) => {
+  await useBoard(page);
+  await page.goto("/flash");
+  await connectBoard(page);
+  // Update is recommended; the user picks a fresh install instead.
+  const fresh = page.locator("#flash-mode-fresh");
+  await expect(page.locator("#flash-mode-update")).toBeChecked();
+  await fresh.check();
+  // Note every state the page goes through, frame by frame.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    const sample = () => {
+      const status = document
+        .querySelector("[data-testid=connect-step]")
+        ?.getAttribute("data-status");
+      const checked = document
+        .querySelector("#flash-mode-fresh")
+        ?.getAttribute("aria-checked");
+      seen.push(`${status}/${checked}`);
+      requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  await flashButton(page).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Erase and install" })
+    .click();
+  await expect(page.getByTestId("flash-done")).toBeVisible();
+  await expect(page.getByTestId("connect-step")).toHaveAttribute(
+    "data-status",
+    "connected",
+  );
+  await expect(fresh).toBeChecked();
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: string[] }).seen,
+  );
+  // Through taking the board, its restart and the new answer.
+  expect(seen).toContain("inUse/true");
+  expect(seen).toContain("connecting/true");
+  expect(seen.filter((entry) => entry.endsWith("/false"))).toEqual([]);
+  expect((await boardState(page)).erased).toBe(1);
+
+  // Asking the board again brings the recommendation back.
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.locator("#flash-mode-update")).toBeChecked();
+});
+
 test("asks to pick the port again when the board comes back as a new port", async ({
   page,
 }) => {

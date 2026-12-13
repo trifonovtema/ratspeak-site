@@ -27,11 +27,17 @@ import { probeBoard, type BoardProbe } from "./probe.ts";
 export type BoardConnectionState =
   /** No board chosen (or it was let go). */
   | { status: "idle"; note?: "unplugged" | "notBack" }
-  | { status: "connecting" }
-  /** The port is open in normal mode and the board was asked about itself. */
-  | { status: "connected"; probe: BoardProbe }
+  /** Opening the port or asking the board; `boardId` as in "connected". */
+  | { status: "connecting"; boardId: number }
+  /**
+   * The port is open in normal mode and the board was asked about itself.
+   * `boardId` changes when the user connects or checks again, not when a
+   * flash or a tool hands the board back: choices made for this board hold
+   * across the job.
+   */
+  | { status: "connected"; probe: BoardProbe; boardId: number }
   /** A flash or a board tool has the port; `probe` is from before. */
-  | { status: "inUse"; probe: BoardProbe | null }
+  | { status: "inUse"; probe: BoardProbe | null; boardId: number }
   | {
       status: "failed";
       code: "portPicker" | "portBusy" | "probeFailed";
@@ -78,6 +84,7 @@ export const BoardConnectionProvider = ({
   });
   const port = useRef<SerialPortLike | null>(null);
   const link = useRef<SerialLink | null>(null);
+  const boardId = useRef(0);
   const mounted = useRef(true);
   const options = useMemo(
     () => ({ timeScale: devices.timeScale }),
@@ -119,11 +126,15 @@ export const BoardConnectionProvider = ({
    */
   const probe = useCallback(
     async (open: SerialLink, detectMs?: number) => {
-      update({ status: "connecting" });
+      update({ status: "connecting", boardId: boardId.current });
       try {
         const result = await probeBoard(open, { ...options, detectMs });
         if (link.current === open)
-          update({ status: "connected", probe: result });
+          update({
+            status: "connected",
+            probe: result,
+            boardId: boardId.current,
+          });
       } catch (error) {
         // A pulled cable fails the write before the read loop notices.
         await Promise.race([open.ended, sleep(100)]);
@@ -163,7 +174,8 @@ export const BoardConnectionProvider = ({
       }
       await closeLink(true);
       port.current = null;
-      update({ status: "connecting" });
+      boardId.current += 1;
+      update({ status: "connecting", boardId: boardId.current });
       let open: SerialLink;
       try {
         open = await SerialLink.open(picked);
@@ -188,6 +200,7 @@ export const BoardConnectionProvider = ({
     const release = claim(CONNECT_JOB);
     if (!release) return;
     try {
+      boardId.current += 1;
       await probe(open);
     } finally {
       release();
@@ -206,7 +219,7 @@ export const BoardConnectionProvider = ({
     const before = state.status === "connected" ? state.probe : null;
     // No CMD_LEAVE: esptool restarts the board into its bootloader anyway.
     await closeLink(false);
-    update({ status: "inUse", probe: before });
+    update({ status: "inUse", probe: before, boardId: boardId.current });
     return chosen;
   }, [closeLink, state, update]);
 
@@ -217,7 +230,7 @@ export const BoardConnectionProvider = ({
         update({ status: "idle" });
         return;
       }
-      update({ status: "connecting" });
+      update({ status: "connecting", boardId: boardId.current });
       // The board may still be restarting: wait for its port, then for
       // the firmware to answer.
       const scale = devices.timeScale;

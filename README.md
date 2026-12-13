@@ -325,12 +325,19 @@ or is held by the Ratspeak app over Bluetooth: the card says to disconnect
 the app and check again, and that a blank board is fine with a fresh
 install. From the answers the page preselects and explains a mode:
 
-| The board                                               | Preselected     |
-| ------------------------------------------------------- | --------------- |
-| answers, device info in place (this or another release) | Update firmware |
-| does not answer                                         | Fresh install   |
-| reports another board model                             | Fresh install   |
-| has no device info, or a damaged locked one             | Fresh install   |
+| The board                                               | Preselected                     |
+| ------------------------------------------------------- | ------------------------------- |
+| answers, device info in place (this or another release) | Update firmware                 |
+| does not answer                                         | Fresh install                   |
+| has no device info, or a damaged locked one             | Fresh install                   |
+| reports another board model                             | nothing: "do not flash" warning |
+
+For another board model (a V3, say, with its own RNode firmware) the page
+warns that this firmware is only for the Heltec V4. The user has to pick a
+mode and confirm once more ("Flash it anyway"); a fresh install then asks
+its own question too. A mode the user picks holds for that board through
+the flash and its restart; "Connect" or "Check again" brings the
+recommendation back.
 
 **Step 2, Flash** (enabled only while connected) closes the KISS
 connection and hands the same port to esptool-js; the board tools use the
