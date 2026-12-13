@@ -14,6 +14,7 @@ export {
   formatLogTime,
   isLogEmpty,
   isProgressLine,
+  maskMac,
   MAX_LOG_LINES,
   type LogLevel,
   type LogLine,

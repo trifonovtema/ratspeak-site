@@ -38,7 +38,8 @@ export const FlashResult = ({ state }: { state: FlashState }) => {
     );
   }
   if (state.status === "failed" && state.failure) {
-    // The technical detail is in the log, once.
+    // The technical detail is in the log, once; the code stays here even
+    // if the log is cleared.
     const { code, chip } = state.failure;
     return (
       <Alert variant="destructive" data-testid="flash-failed" data-code={code}>
@@ -47,6 +48,9 @@ export const FlashResult = ({ state }: { state: FlashState }) => {
         <AlertDescription>
           <p>{t(`flash.errors.${code}`, { chip: chip ?? "" })}</p>
           <p>{t("flash.failed.boardSafe")}</p>
+          <p className="font-mono text-xs" data-testid="flash-failed-code">
+            {t("flash.failed.code", { code })}
+          </p>
           <p>{t("flash.failed.log")}</p>
           <Button
             variant="outline"

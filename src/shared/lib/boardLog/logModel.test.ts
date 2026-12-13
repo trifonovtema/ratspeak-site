@@ -8,6 +8,7 @@ import {
   formatLogTime,
   isLogEmpty,
   isProgressLine,
+  maskMac,
   MAX_LOG_LINES,
   type LogState,
 } from "./logModel.ts";
@@ -127,6 +128,30 @@ describe("text form", () => {
   it("knows an empty log", () => {
     expect(isLogEmpty(emptyLog)).toBe(true);
     expect(isLogEmpty(addOutput(emptyLog, "x", 0))).toBe(false);
+  });
+});
+
+describe("maskMac", () => {
+  it("keeps only the maker part of a MAC address", () => {
+    expect(maskMac("MAC: 48:ca:43:12:34:56")).toBe("MAC: 48:ca:43:xx:xx:xx");
+    expect(maskMac("mac 48-CA-43-AB-CD-EF.")).toBe("mac 48-CA-43-xx-xx-xx.");
+    // Hashes and addresses are not MACs.
+    expect(maskMac("Flash md5: 0123456789abcdef0123456789abcdef")).toBe(
+      "Flash md5: 0123456789abcdef0123456789abcdef",
+    );
+    expect(maskMac("Writing at 0x10000... (25%)")).toBe(
+      "Writing at 0x10000... (25%)",
+    );
+  });
+
+  it("masks esptool's MAC line in the log and in its text form", () => {
+    let state = addOutput(emptyLog, "MAC: 48:ca:43:12:34:56\n", 0);
+    state = addOutput(state, "MAC: 48:ca:43:", 0);
+    state = addOutput(state, "65:43:21", 0);
+    expect(texts(state)).toEqual(["MAC: 48:ca:43:xx:xx:xx"]);
+    const text = formatLogText(state);
+    expect(text).not.toMatch(/12:34:56|65:43:21/);
+    expect(text).toContain("MAC: 48:ca:43:xx:xx:xx");
   });
 });
 

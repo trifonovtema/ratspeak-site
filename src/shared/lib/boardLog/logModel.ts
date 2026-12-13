@@ -21,7 +21,7 @@ export interface LogState {
   lines: LogLine[];
   /** Lines dropped from the start to keep at most MAX_LOG_LINES. */
   dropped: number;
-  /** Output still waiting for its newline (esptool's "Connecting..."); shown as the last line. */
+  /** Output still waiting for its newline (esptool's "Connecting..."); shown as the last line, through maskMac. */
   pending: { at: number; text: string } | null;
   nextId: number;
 }
@@ -40,6 +40,20 @@ const PROGRESS = /^Writing at 0x[0-9a-f]+\.{3} \(\d{1,3} ?%\)$/i;
 
 export const isProgressLine = (text: string): boolean => PROGRESS.test(text);
 
+/** A MAC address: six hex pairs split by ":" or "-". */
+const MAC = /\b((?:[0-9a-f]{2}[:-]){2}[0-9a-f]{2})(?:[:-][0-9a-f]{2}){3}\b/gi;
+
+/**
+ * Keeps a MAC address's maker part (OUI) only: esptool-js prints the
+ * board's factory MAC ("MAC: 48:ca:43:12:34:56"), which identifies the
+ * board for good and does not belong in a copied or saved log.
+ */
+export const maskMac = (text: string): string =>
+  text.replace(MAC, (_, oui: string) => {
+    const separator = oui[2];
+    return [oui, "xx", "xx", "xx"].join(separator);
+  });
+
 /** Any newline ends a line: "\n", "\r\n", "\n\r" (esptool), "\r". */
 const NEWLINES = /\r\n|\n\r|\n|\r/;
 
@@ -49,7 +63,7 @@ const push = <S extends LogState>(
   level: LogLevel,
   at: number,
 ): S => {
-  const text = raw.trimEnd();
+  const text = maskMac(raw.trimEnd());
   // Blank lines carry nothing (esptool ends "Connecting..." with "\n\r").
   if (text.trim() === "") return state;
   const last = state.lines.at(-1);
@@ -136,7 +150,9 @@ export const formatLogText = (state: LogState): string => {
       `[${formatLogTime(at)}] ${level === "error" ? "ERROR " : ""}${text}`,
   );
   if (state.pending)
-    rows.push(`[${formatLogTime(state.pending.at)}] ${state.pending.text}`);
+    rows.push(
+      `[${formatLogTime(state.pending.at)}] ${maskMac(state.pending.text)}`,
+    );
   if (state.dropped > 0)
     rows.unshift(`... ${state.dropped} earlier lines dropped`);
   return rows.join("\n");

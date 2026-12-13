@@ -1,6 +1,11 @@
 import { formatLogText, type LogState } from "@/shared/lib/boardLog";
 
-/** What the saved log says about where it came from; nothing about the user. */
+/**
+ * What the saved log says about where it came from: the release and
+ * firmware, the site, and the browser's user agent (the header also gives
+ * the time zone's UTC offset). No name, e-mail or board serial, and the
+ * lines carry only the maker part of the board's MAC (maskMac).
+ */
 export interface LogFileAbout {
   /** The release on offer, e.g. "v1.2.0". */
   release: string | null;

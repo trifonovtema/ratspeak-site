@@ -1,6 +1,6 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BoardLogProvider, BoardLogStore } from "@/shared/lib/boardLog";
 
@@ -23,6 +23,16 @@ const setup = () => {
   return { store, user, tick };
 };
 
+// jsdom has no object URLs: the download test puts them in, this takes them out.
+const { createObjectURL, revokeObjectURL } = URL;
+
+afterEach(() => {
+  URL.createObjectURL = createObjectURL;
+  URL.revokeObjectURL = revokeObjectURL;
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
 describe("BoardLogPanel", () => {
   it("says it is empty until something happens", () => {
     setup();
@@ -38,7 +48,7 @@ describe("BoardLogPanel", () => {
       tick(3);
       store.output("Connecting...");
     });
-    const toggle = screen.getByRole("button", { name: "Show" });
+    const toggle = screen.getByRole("button", { name: "Show the log" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("log")).toBeNull();
 
@@ -52,7 +62,7 @@ describe("BoardLogPanel", () => {
     expect(within(log).getByText("Connecting...")).toBeVisible();
     expect(within(log).getByText("09:00:03")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Hide" }));
+    await user.click(screen.getByRole("button", { name: "Hide the log" }));
     expect(screen.queryByRole("log")).toBeNull();
     expect(store.getSnapshot().open).toBe(false);
   });
@@ -89,6 +99,48 @@ describe("BoardLogPanel", () => {
     );
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Copied");
+  });
+
+  it("keeps saying a copy failed until the next try", async () => {
+    const { store, user } = setup();
+    act(() => store.line("one"));
+    const write = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(screen.getByRole("status")).toHaveTextContent(/Could not copy/);
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(/Could not copy/);
+
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("status")).toHaveTextContent("Copied");
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("starts at the newest line again when an error opens it", () => {
+    const { store } = setup();
+    act(() => {
+      store.show();
+      for (let index = 0; index < 50; index += 1) store.line(`line ${index}`);
+    });
+    const log = screen.getByTestId("board-log-lines");
+    Object.defineProperty(log, "scrollHeight", { value: 1000 });
+    Object.defineProperty(log, "clientHeight", { value: 200 });
+    // The user scrolls up to read, then folds the log.
+    log.scrollTop = 100;
+    fireEvent.scroll(log);
+    act(() => store.line("while reading"));
+    expect(log.scrollTop).toBe(100);
+    act(() => store.fold());
+    act(() => store.error("Flash failed"));
+    expect(log.scrollTop).toBe(1000);
   });
 
   it("downloads a .txt with the header and clears", async () => {

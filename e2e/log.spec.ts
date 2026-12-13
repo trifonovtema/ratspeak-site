@@ -21,7 +21,7 @@ test("the log follows connect and flash, then copies and downloads", async ({
   // Folded after a flash that went well; the user can open it.
   await expect(panel(page)).toHaveAttribute("data-open", "false");
   await expect(lines(page)).toBeHidden();
-  const toggle = panel(page).getByRole("button", { name: "Show" });
+  const toggle = panel(page).getByRole("button", { name: "Show the log" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
   await expect(lines(page)).toBeVisible();
@@ -83,6 +83,9 @@ test("the log follows connect and flash, then copies and downloads", async ({
   expect(saved).toContain("Firmware: 1.86-tema.2 (RNode 1.86, commit");
   expect(saved).toMatch(/Browser: Mozilla\/5\.0 .*Chrome/);
   expect(saved).toContain(copied);
+  // The board's factory MAC only by its maker part.
+  expect(saved).toContain("MAC: 48:ca:43:xx:xx:xx");
+  expect(saved).not.toContain("3a:5b:7c");
 
   await panel(page).getByRole("button", { name: "Clear" }).click();
   await expect(panel(page)).toContainText("Nothing here yet");
@@ -109,11 +112,14 @@ test("a failed flash opens the log on its error", async ({ page }) => {
   // The failure once, with its detail, not repeated.
   const error = lines(page).locator('li[data-level="error"]');
   await expect(error).toHaveCount(1);
+  await expect(failed.getByTestId("flash-failed-code")).toHaveText(
+    "Error code: bootloaderUnreachable",
+  );
   await expect(error).toContainText(
     'Flash failed at "connect" (bootloaderUnreachable): BootloaderConnectError',
   );
   // The failure keeps its message and points to the log.
-  await panel(page).getByRole("button", { name: "Hide" }).click();
+  await panel(page).getByRole("button", { name: "Hide the log" }).click();
   await failed.getByRole("button", { name: "Show the log" }).click();
   await expect(lines(page)).toBeVisible();
   await expect(panel(page)).toBeFocused();
@@ -125,7 +131,7 @@ test("board tools write what they did to the log", async ({ page }) => {
   await connectBoard(page);
   await page.getByRole("button", { name: "Store firmware hash" }).click();
   await expect(page.getByText("Firmware hash stored;")).toBeVisible();
-  await panel(page).getByRole("button", { name: "Show" }).click();
+  await panel(page).getByRole("button", { name: "Show the log" }).click();
   await expect(lines(page)).toContainText(
     "Board tool: store the hash of the firmware the board runs",
   );
@@ -146,7 +152,7 @@ test.describe("in Russian", () => {
     await expect(panel(page)).toContainText("Пока пусто");
     await page.getByRole("button", { name: "Подключить", exact: true }).click();
     await expect(page.getByTestId("board-card")).toBeVisible();
-    await panel(page).getByRole("button", { name: "Показать" }).click();
+    await panel(page).getByRole("button", { name: "Показать журнал" }).click();
     await expect(
       page.getByRole("log", { name: "Строки журнала" }),
     ).toContainText("The board answered DETECT");

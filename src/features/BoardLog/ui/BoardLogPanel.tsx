@@ -13,6 +13,7 @@ import {
   formatLogText,
   formatLogTime,
   isLogEmpty,
+  maskMac,
   MAX_LOG_LINES,
   useBoardLogState,
 } from "@/shared/lib/boardLog";
@@ -48,15 +49,20 @@ export const BoardLogPanel = ({
   const scroller = useRef<HTMLDivElement>(null);
   /** False while the user has scrolled up to read: new lines then leave the view alone. */
   const stick = useRef(true);
+  const wasOpen = useRef(log.open);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
 
   useLayoutEffect(() => {
+    // Opened (by the user, a flash starting or an error): start at the end.
+    if (log.open && !wasOpen.current) stick.current = true;
+    wasOpen.current = log.open;
     const element = scroller.current;
     if (element && stick.current) element.scrollTop = element.scrollHeight;
   }, [log.lines, log.pending, log.open]);
 
+  // "Copied" goes after a moment; a failure stays until the next click.
   useEffect(() => {
-    if (copy === "idle") return;
+    if (copy !== "copied") return;
     const timer = setTimeout(() => setCopy("idle"), 2000);
     return () => clearTimeout(timer);
   }, [copy]);
@@ -69,12 +75,10 @@ export const BoardLogPanel = ({
       STICK_PX;
   };
 
-  const toggle = () => {
-    if (!log.open) stick.current = true;
-    log.setOpen(!log.open);
-  };
+  const toggle = () => log.setOpen(!log.open);
 
   const copyLog = async () => {
+    setCopy("idle");
     try {
       await navigator.clipboard.writeText(formatLogText(log));
       setCopy("copied");
@@ -169,8 +173,9 @@ export const BoardLogPanel = ({
           hidden={!log.open}
           role="log"
           aria-label={t("log.label")}
-          aria-live="polite"
-          aria-relevant="additions"
+          // Not read out line by line: the flash's steps and result have
+          // their own live regions; the log is there to look through.
+          aria-live="off"
           // Scrollable: reachable by keyboard to scroll with the arrows.
           tabIndex={0}
           onScroll={onScroll}
@@ -210,7 +215,7 @@ export const BoardLogPanel = ({
                   {formatLogTime(log.pending.at)}
                 </time>
                 <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {log.pending.text}
+                  {maskMac(log.pending.text)}
                 </span>
               </li>
             )}

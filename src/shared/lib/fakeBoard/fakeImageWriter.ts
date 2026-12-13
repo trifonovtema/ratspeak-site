@@ -50,6 +50,8 @@ export const createFakeImageWriter = (board: FakeBoard): ImageWriter => ({
     say(`${chip}\n`);
     if (chip !== expectedChip) throw new WrongChipError(chip);
     say(`Chip is ${chip} (simulated)\n`);
+    // esptool-js prints the factory MAC; the log keeps its maker part only.
+    say("MAC: 48:ca:43:3a:5b:7c\n");
     if (eraseAll) {
       onStage("erasing");
       say("Erasing flash (this may take a while)...\n");
