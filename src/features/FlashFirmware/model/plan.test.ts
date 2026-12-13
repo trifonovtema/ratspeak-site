@@ -20,6 +20,7 @@ const firmware: FirmwareRelease = {
   env: "heltec32v4pa_urns",
   chip: "ESP32-S3",
   version: "1.86",
+  forkVersion: "1.86-tema.2",
   commit: "804fed3",
   baudRate: 921600,
   appHash: "b".repeat(64),

@@ -26,8 +26,13 @@ export interface FirmwareRelease {
   env: string;
   /** esptool chip name the images are for. */
   chip: string;
-  /** Firmware version (MAJ_VERS.MIN_VERS in Config.h). */
+  /** Firmware version (MAJ_VERS.MIN_VERS in Config.h), what CMD_FW_VERSION answers: "1.86". */
   version: string;
+  /**
+   * Our build of it, what CMD_FORK_VERSION answers: "1.86-tema.2". null in
+   * manifests from before the fork had versions.
+   */
+  forkVersion: string | null;
   /** Commit of the firmware fork the build came from. */
   commit: string;
   baudRate: number;
@@ -51,7 +56,10 @@ export type AppPlatform = "android" | "macos";
 
 export interface AppRelease extends ReleaseAsset {
   platform: AppPlatform;
+  /** Upstream Ratspeak's version: "1.1.1". */
   version: string;
+  /** Our build of it, as the app shows in Settings > About: "1.1.1-tema.1"; null in older manifests. */
+  forkVersion: string | null;
   /** A debug build: for testing, larger and slower than a release build. */
   variant: "release" | "debug";
 }

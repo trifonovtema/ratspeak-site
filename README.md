@@ -129,6 +129,14 @@ binaries. The downloads are not on the branch (the APK is near GitHub's
    SHA-256, and the app's embedded hash (its last 32 bytes) against the
    manifest's `appHash`. Nothing is written if any check fails.
 
+The manifest carries two firmware versions: `version` is what
+`CMD_FW_VERSION` answers (`1.86`, upstream's protocol version) and
+`forkVersion` our build, what `CMD_FORK_VERSION` answers
+(`1.86-tema.1`). Each app has upstream's `version` (`1.1.1`) and our
+`forkVersion` (`1.1.1-tema.1`, as Settings > About shows). The Flash and
+Downloads pages show the `forkVersion`s. Manifests from before them
+(no `forkVersion`) still load; the pages then show `version`.
+
 A `<tag>/` directory never changes once written, so the server caches it
 for a year; `latest.json` is `no-cache` and is written last, in one rename,
 so a visitor gets one whole release or the previous one, never a mix.
@@ -319,22 +327,27 @@ The Flash page works in two steps.
 
 **Step 1, Connect.** The user picks the port once. The site opens it in
 normal (KISS) mode, without touching DTR or RTS and without a restart,
-and only asks: `DETECT`, `FW_VERSION`, `BOARD`, `PLATFORM`, the running
-and stored firmware hashes (`HASHES`), the device info (`ROM_READ`) and
-the radio settings (the firmware's queries: a zero frequency or bandwidth,
-0xFF for power, SF and CR). The card shows the board, the firmware version
-and whether it is this release, the firmware check, the device info and
-the radio. A board that never answers is new, blank, runs other firmware,
+and only asks: `DETECT`, `FW_VERSION`, our `CMD_FORK_VERSION` (0xEF with
+one 0x00, about a second's wait; rnode-urns `ratspeak/README.md`),
+`BOARD`, `PLATFORM`, the running and stored firmware hashes (`HASHES`),
+the device info (`ROM_READ`) and the radio settings (the firmware's
+queries: a zero frequency or bandwidth, 0xFF for power, SF and CR). The
+card shows the board, the firmware version, the firmware check, the
+device info and the radio. The version is our build when the board
+answers 0xEF, compared with the release on offer: "1.86-tema.2, this
+release" (same app hash), "1.86-tema.1, older build than this release
+(1.86-tema.2)", or newer; a board that stays silent shows `FW_VERSION`
+alone, "1.86, not our build" (upstream URNS, or ours before tema.1). A board that never answers is new, blank, runs other firmware,
 or is held by the Ratspeak app over Bluetooth: the card says to disconnect
 the app and check again, and that a blank board is fine with a fresh
 install. From the answers the page preselects and explains a mode:
 
-| The board                                               | Preselected                     |
-| ------------------------------------------------------- | ------------------------------- |
-| answers, device info in place (this or another release) | Update firmware                 |
-| does not answer                                         | Fresh install                   |
-| has no device info, or a damaged locked one             | Fresh install                   |
-| reports another board model                             | nothing: "do not flash" warning |
+| The board                                                       | Preselected                     |
+| --------------------------------------------------------------- | ------------------------------- |
+| answers, device info in place (this, an older or not our build) | Update firmware                 |
+| does not answer                                                 | Fresh install                   |
+| has no device info, or a damaged locked one                     | Fresh install                   |
+| reports another board model                                     | nothing: "do not flash" warning |
 
 For another board model (a V3, say, with its own RNode firmware) the page
 warns that this firmware is only for the Heltec V4. The user has to pick a
@@ -395,8 +408,10 @@ display shows the signed-device logo.
 3. Chrome or Edge on the computer with the board: open
    `http://localhost:5173/flash`.
 4. **Connect**: pick the board's port. Expect the card: Heltec V4, the
-   firmware version, device info in place, the saved radio settings, and
-   no restart (the display stays as it was).
+   firmware version as `make rs-version PORT=...` prints it (e.g.
+   `1.86-tema.1`, with "older build" or "this release"; upstream firmware:
+   `1.86`, "not our build"), device info in place, the saved radio
+   settings, and no restart (the display stays as it was).
 5. **Update**: "Update firmware" should be preselected; press "Flash".
    Expect all steps done, then pair from the app as before (pairings
    kept). `make rs-log PORT=...` in rnode-urns should show the

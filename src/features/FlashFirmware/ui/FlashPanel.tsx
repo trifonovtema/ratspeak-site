@@ -38,7 +38,12 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
     board.status === "connecting"
       ? board.boardId
       : null;
-  const recommendation = probe ? recommendMode(probe, firmware.appHash) : null;
+  const recommendation = probe
+    ? recommendMode(probe, {
+        appHash: firmware.appHash,
+        forkVersion: firmware.forkVersion,
+      })
+    : null;
   // A choice (the user's, or the mode a flash ran with) holds for the board
   // it was made for, through the flash's restarts and reconnects; Connect
   // or "Check again" brings the recommendation back.
@@ -101,7 +106,12 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
               : t("flash.recommend.otherBoardTitle")}
           </AlertTitle>
           <AlertDescription>
-            <p>{t(`flash.recommend.${recommendation.reason}`)}</p>
+            <p>
+              {t(`flash.recommend.${recommendation.reason}`, {
+                board: recommendation.versions?.board ?? "",
+                release: recommendation.versions?.release ?? "",
+              })}
+            </p>
           </AlertDescription>
         </Alert>
       )}

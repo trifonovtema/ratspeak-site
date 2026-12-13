@@ -56,7 +56,9 @@ const AppCard = ({
           {title}
           {app && (
             <Badge variant="outline">
-              {t("common.version", { version: app.version })}
+              {t("common.version", {
+                version: app.forkVersion ?? app.version,
+              })}
             </Badge>
           )}
           {app?.variant === "debug" && (
@@ -103,6 +105,15 @@ const DownloadsPage = () => {
         {manifest && (
           <p className="text-sm text-muted-foreground">
             {manifest.version} ·{" "}
+            {manifest.firmware && (
+              <span data-testid="downloads-firmware-version">
+                {t("downloads.firmwareVersion", {
+                  version:
+                    manifest.firmware.forkVersion ?? manifest.firmware.version,
+                })}{" "}
+                ·{" "}
+              </span>
+            )}
             {t("common.released", {
               date: formatDate(manifest.date, i18n.language),
             })}

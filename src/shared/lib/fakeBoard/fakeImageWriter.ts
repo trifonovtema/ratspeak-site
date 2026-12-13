@@ -60,6 +60,7 @@ export const createFakeImageWriter = (board: FakeBoard): ImageWriter => ({
         board.runningHash = image.data.slice(image.data.length - 32);
         board.hasFirmware = true;
         board.firmwareVersion = board.flashedVersion;
+        board.forkVersion = board.flashedForkVersion;
       }
     }
     onStage("restarting");

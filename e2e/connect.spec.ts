@@ -28,9 +28,12 @@ test("connect shows the board, then flash updates it in the same session", async
   await expect(page.getByTestId("board-model")).toHaveText(
     "Heltec WiFi LoRa 32 V4",
   );
-  await expect(page.getByTestId("board-firmware")).toContainText("1.85");
+  // An older build of ours than the release on offer.
+  await expect(page.getByTestId("board-firmware-version")).toHaveText(
+    "1.85-tema.1",
+  );
   await expect(page.getByTestId("board-firmware")).toContainText(
-    "not this release",
+    "older build than this release (1.86-tema.2)",
   );
   await expect(page.getByTestId("board-device-info")).toContainText("in place");
   await expect(page.getByTestId("board-radio")).toContainText(
@@ -50,7 +53,10 @@ test("connect shows the board, then flash updates it in the same session", async
   await expect(recommendation(page)).toHaveAttribute("data-mode", "update");
   await expect(recommendation(page)).toHaveAttribute(
     "data-reason",
-    "otherFirmware",
+    "olderBuild",
+  );
+  await expect(recommendation(page)).toContainText(
+    "our build 1.85-tema.1, older than this release (1.86-tema.2)",
   );
   await expect(
     page.getByRole("radio", { name: /update firmware/i }),
@@ -65,10 +71,13 @@ test("connect shows the board, then flash updates it in the same session", async
     "data-status",
     "connected",
   );
-  await expect(page.getByTestId("board-firmware")).toContainText("1.86");
+  await expect(page.getByTestId("board-firmware-version")).toHaveText(
+    "1.86-tema.2",
+  );
   await expect(page.getByTestId("board-firmware")).toContainText(
     "this release",
   );
+  await expect(page.getByTestId("board-firmware")).not.toContainText("older");
   await expect(page.getByTestId("board-check")).toContainText("in place");
   await expect(recommendation(page)).toHaveAttribute(
     "data-reason",
@@ -149,6 +158,37 @@ test("a board held by the app over Bluetooth is explained, and checked again", a
   await expect(
     page.getByRole("button", { name: "Apply standard settings" }),
   ).toBeEnabled();
+});
+
+test("firmware that is not ours shows RNode's version and is updated", async ({
+  page,
+}) => {
+  // Upstream URNS 1.86: no answer to CMD_FORK_VERSION.
+  await useBoard(page, { firmwareVersion: "1.86", forkVersion: null });
+  await page.goto("/flash");
+  await connectBoard(page);
+  await expect(page.getByTestId("board-firmware-version")).toHaveText("1.86");
+  await expect(page.getByTestId("board-firmware")).toContainText(
+    "not our build",
+  );
+  await expect(recommendation(page)).toHaveAttribute("data-mode", "update");
+  await expect(recommendation(page)).toHaveAttribute(
+    "data-reason",
+    "notOurBuild",
+  );
+  await expect(recommendation(page)).toContainText(
+    "a fresh install is not needed",
+  );
+
+  await flashButton(page).click();
+  await expect(page.getByTestId("flash-done")).toBeVisible();
+  await expect(page.getByTestId("board-firmware-version")).toHaveText(
+    "1.86-tema.2",
+  );
+  await expect(page.getByTestId("board-firmware")).toContainText(
+    "this release",
+  );
+  expect((await boardState(page)).erased).toBe(0);
 });
 
 test("another board model is not flashed without asking twice", async ({

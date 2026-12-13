@@ -13,6 +13,12 @@ export const CMD_LEAVE = 0x0a;
 export const CMD_BOARD = 0x47;
 export const CMD_PLATFORM = 0x48;
 export const CMD_FW_VERSION = 0x50;
+/**
+ * Our firmware fork only: answers with its build as ASCII, e.g.
+ * "1.86-tema.1" (rnode-urns ratspeak/README.md, "Protocol:
+ * CMD_FORK_VERSION"). Upstream firmware stays silent.
+ */
+export const CMD_FORK_VERSION = 0xef;
 export const CMD_ROM_READ = 0x51;
 export const CMD_ROM_WRITE = 0x52;
 export const CMD_CONF_SAVE = 0x53;

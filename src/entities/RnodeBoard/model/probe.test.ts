@@ -21,6 +21,29 @@ const probe = async (scenario: FakeBoardScenario = {}) => {
 };
 
 describe("probeBoard", () => {
+  it("asks our build once, past the log lines in between", async () => {
+    const { board, result } = await probe({ forkVersion: "1.86-tema.7" });
+    expect(result.forkVersion).toBe("1.86-tema.7");
+    const asked = board.received.filter((frame) => frame.command === 0xef);
+    expect(asked).toHaveLength(1);
+    expect([...asked[0].payload]).toEqual([0x00]);
+  });
+
+  it("takes silence as firmware that is not ours", async () => {
+    const { result } = await probe({ forkVersion: null });
+    expect(result).toMatchObject({
+      answered: true,
+      firmware: { version: "1.85" },
+      forkVersion: null,
+      deviceInfo: { state: "valid" },
+    });
+  });
+
+  it("prints the minor version with two digits", async () => {
+    const { result } = await probe({ firmwareVersion: "1.5" });
+    expect(result.firmware?.version).toBe("1.05");
+  });
+
   it("reads what a working board says, and changes nothing", async () => {
     const { board, result } = await probe({
       radio: {
@@ -34,6 +57,7 @@ describe("probeBoard", () => {
     expect(result).toMatchObject({
       answered: true,
       firmware: { version: "1.85", build: 1234 },
+      forkVersion: "1.85-tema.1",
       boardModel: 0x3f,
       isHeltecV4: true,
       runningHash: toHex(FAKE_OLD_FIRMWARE_HASH),

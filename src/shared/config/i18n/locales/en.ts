@@ -142,6 +142,12 @@ export const en = {
         "The board already runs this release. An update writes it again and keeps the settings and pairings; usually nothing needs doing.",
       otherFirmware:
         "The board runs Ratspeak/RNode firmware. An update replaces it and keeps the settings and Bluetooth pairings.",
+      olderBuild:
+        "The board runs our build {{board}}, older than this release ({{release}}). An update brings it up to date and keeps the settings and Bluetooth pairings.",
+      newerBuild:
+        "The board runs our build {{board}}, newer than this release ({{release}}), probably a test build. An update goes back to this release and keeps the settings and Bluetooth pairings.",
+      notOurBuild:
+        "The board runs RNode firmware {{board}} that is not our build (upstream URNS, or ours from before builds had a version). An update installs ours and keeps the device info, settings and Bluetooth pairings; a fresh install is not needed for that.",
       noAnswer:
         "The board did not answer, so it is new, blank or runs other firmware (or an app holds it, see above). A fresh install sets it up from scratch.",
       otherBoardTitle: "Not a Heltec V4: do not flash this board",
@@ -253,10 +259,12 @@ export const en = {
     otherBoard: "another board (model {{model}})",
     unknown: "unknown",
     firmware: "Firmware",
-    firmwareVersion: "Ratspeak/RNode {{version}}",
     firmwareAnswers: "Ratspeak/RNode",
     thisRelease: "this release",
     otherRelease: "not this release",
+    olderBuild: "older build than this release ({{release}})",
+    newerBuild: "newer build than this release ({{release}})",
+    notOurBuild: "not our build",
     check: "Firmware check",
     checkOk: "in place",
     checkMissing: "missing: use “Store firmware hash” below",
@@ -308,6 +316,7 @@ export const en = {
   },
   downloads: {
     title: "Downloads",
+    firmwareVersion: "firmware {{version}}",
     lead: "The Ratspeak app for each device, and the firmware's source code.",
     githubNote:
       "Files download from this site. Each also has a mirror in the project's GitHub releases. Compare the SHA-256 if you want to be sure a file is intact.",

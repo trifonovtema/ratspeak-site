@@ -95,6 +95,34 @@ describe("parseManifest", () => {
     });
   });
 
+  it("reads our build versions, and takes manifests without them", () => {
+    const valid = validManifest();
+    const ours = parseManifest(
+      {
+        ...valid,
+        firmware: { ...valid.firmware, forkVersion: "1.86-tema.2" },
+        apps: [{ ...valid.apps[0], forkVersion: "1.1.1-tema.1" }],
+      },
+      BASE,
+    );
+    expect(ours.ok && ours.manifest.firmware?.forkVersion).toBe("1.86-tema.2");
+    expect(ours.ok && ours.manifest.apps[0].forkVersion).toBe("1.1.1-tema.1");
+
+    const older = parseManifest(valid, BASE);
+    expect(older.ok && older.manifest.firmware?.forkVersion).toBeNull();
+    expect(older.ok && older.manifest.apps[0].forkVersion).toBeNull();
+
+    const bad = parseManifest(
+      { ...valid, firmware: { ...valid.firmware, forkVersion: "" } },
+      BASE,
+    );
+    expect(bad.ok).toBe(false);
+    if (!bad.ok)
+      expect(bad.errors).toContain(
+        "firmware.forkVersion is not 1-32 printable characters",
+      );
+  });
+
   it("serves downloads from the site and keeps their GitHub mirror", () => {
     const valid = validManifest();
     const raw = {

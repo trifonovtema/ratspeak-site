@@ -6,6 +6,7 @@ import {
   readBoardModel,
   readDeviceInfo,
   readFirmwareVersion,
+  readForkVersion,
   readPlatform,
   readRadioSettings,
   readRunningFirmwareHash,
@@ -26,6 +27,8 @@ export interface BoardProbe {
   answered: boolean;
   /** "1.86", and the build number when the firmware sends one. */
   firmware: { version: string; build: number | null } | null;
+  /** Our build, e.g. "1.86-tema.1"; null: no answer (upstream firmware, or ours before tema.1). */
+  forkVersion: string | null;
   /** The board model byte (Boards.h), null when unknown. */
   boardModel: number | null;
   /** A Heltec V4 (ESP32), per the board model; null when unknown. */
@@ -43,6 +46,7 @@ export interface BoardProbe {
 export const NO_ANSWER: BoardProbe = {
   answered: false,
   firmware: null,
+  forkVersion: null,
   boardModel: null,
   isHeltecV4: null,
   runningHash: null,
@@ -66,6 +70,7 @@ export const probeBoard = async (
   });
   if (!answered) return NO_ANSWER;
   const firmware = await readFirmwareVersion(link, options);
+  const forkVersion = await readForkVersion(link, options);
   const boardModel = await readBoardModel(link, options);
   const platform = await readPlatform(link, options);
   const running = await readRunningFirmwareHash(link, options);
@@ -75,6 +80,7 @@ export const probeBoard = async (
   return {
     answered,
     firmware,
+    forkVersion,
     boardModel,
     isHeltecV4:
       boardModel === null

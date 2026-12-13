@@ -1,7 +1,11 @@
 import { PlugIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { BoardCard, useBoardConnection } from "@/entities/RnodeBoard";
+import {
+  BoardCard,
+  useBoardConnection,
+  type ReleaseBuild,
+} from "@/entities/RnodeBoard";
 import { useBusy } from "@/shared/lib/busy";
 import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";
 import { Button } from "@/shared/ui/button.tsx";
@@ -11,11 +15,7 @@ import { Button } from "@/shared/ui/button.tsx";
  * (nothing is written, the board does not restart). The flash and the
  * board tools then use this board without asking for the port again.
  */
-export const ConnectStep = ({
-  releaseAppHash,
-}: {
-  releaseAppHash: string | null;
-}) => {
+export const ConnectStep = ({ release }: { release: ReleaseBuild }) => {
   const { t } = useTranslation();
   const { state, connect, recheck, disconnect } = useBoardConnection();
   const { job } = useBusy();
@@ -96,7 +96,7 @@ export const ConnectStep = ({
         </Alert>
       )}
 
-      {probe && <BoardCard probe={probe} releaseAppHash={releaseAppHash} />}
+      {probe && <BoardCard probe={probe} release={release} />}
     </section>
   );
 };

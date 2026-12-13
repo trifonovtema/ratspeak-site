@@ -5,6 +5,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";
 import { formatRadio } from "@/shared/lib/format.ts";
 import { Badge } from "@/shared/ui/badge.tsx";
 
+import {
+  boardFirmwareVersion,
+  compareFirmwareBuild,
+  type ReleaseBuild,
+} from "../model/firmwareBuild.ts";
 import type { BoardProbe } from "../model/probe.ts";
 import { STANDARD_RADIO, type RadioSettings } from "../model/radio.ts";
 
@@ -34,14 +39,14 @@ const Row = ({
 
 /**
  * What the connected board said about itself, compared with the release
- * the site offers (`releaseAppHash`, the app's SHA-256).
+ * the site offers (its app hash and our build's version).
  */
 export const BoardCard = ({
   probe,
-  releaseAppHash,
+  release,
 }: {
   probe: BoardProbe;
-  releaseAppHash: string | null;
+  release: ReleaseBuild;
 }) => {
   const { t, i18n } = useTranslation();
 
@@ -58,12 +63,8 @@ export const BoardCard = ({
   }
 
   const hash = probe.runningHash;
-  const firmwareMatch =
-    hash === null || releaseAppHash === null
-      ? "unknown"
-      : hash === releaseAppHash.toLowerCase()
-        ? "this"
-        : "other";
+  const version = boardFirmwareVersion(probe);
+  const build = compareFirmwareBuild(probe, release);
   const checkStored =
     hash === null || probe.storedHash === null
       ? null
@@ -89,17 +90,31 @@ export const BoardCard = ({
               : t("board.unknown")}
         </Row>
         <Row label={t("board.firmware")} testId="board-firmware">
-          <span className="flex flex-wrap items-center gap-2">
-            {probe.firmware
-              ? t("board.firmwareVersion", {
-                  version: probe.firmware.version,
-                })
-              : t("board.firmwareAnswers")}
-            {firmwareMatch === "this" && (
+          <span
+            className="flex flex-wrap items-center gap-2"
+            data-build={build.kind}
+          >
+            <span data-testid="board-firmware-version">
+              {version ?? t("board.firmwareAnswers")}
+            </span>
+            {build.kind === "thisRelease" && (
               <Badge variant="secondary">{t("board.thisRelease")}</Badge>
             )}
-            {firmwareMatch === "other" && (
+            {build.kind === "olderBuild" && (
+              <Badge variant="outline">
+                {t("board.olderBuild", { release: build.release })}
+              </Badge>
+            )}
+            {build.kind === "newerBuild" && (
+              <Badge variant="outline">
+                {t("board.newerBuild", { release: build.release })}
+              </Badge>
+            )}
+            {build.kind === "otherBuild" && (
               <Badge variant="outline">{t("board.otherRelease")}</Badge>
+            )}
+            {build.kind === "notOurBuild" && (
+              <Badge variant="outline">{t("board.notOurBuild")}</Badge>
             )}
           </span>
         </Row>

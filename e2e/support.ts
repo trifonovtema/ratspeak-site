@@ -55,7 +55,9 @@ export const flashButton = (page: Page) =>
 
 export const startFlash = async (page: Page, mode: "update" | "fresh") => {
   await page.goto("/flash");
-  await expect(page.getByTestId("firmware-version")).toContainText("1.86");
+  await expect(page.getByTestId("firmware-version")).toContainText(
+    "Firmware 1.86-tema.2",
+  );
   await connectBoard(page);
   await page
     .getByRole("radio", {

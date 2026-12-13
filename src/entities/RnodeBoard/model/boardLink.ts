@@ -1,4 +1,5 @@
 import { readUint32BE } from "@/shared/lib/bytes.ts";
+import { formatRnodeVersion, isVersionText } from "@/shared/lib/forkVersion.ts";
 import { encodeKissFrame, type KissFrame } from "@/shared/lib/kiss.ts";
 import type { SerialLink } from "@/shared/lib/serial";
 import { sleep } from "@/shared/lib/sleep.ts";
@@ -15,6 +16,7 @@ import {
   CMD_CR,
   CMD_DETECT,
   CMD_FREQUENCY,
+  CMD_FORK_VERSION,
   CMD_FW_VERSION,
   CMD_LEAVE,
   CMD_PLATFORM,
@@ -62,19 +64,23 @@ const send = (
   payload: number[] | Uint8Array = [],
 ) => link.write(encodeKissFrame(command, payload));
 
-/** Send one frame and wait for a reply with the same command. */
+/**
+ * Send one frame and wait for a reply with the same command (log lines and
+ * stats frames in between are skipped).
+ */
 const request = async (
   link: SerialLink,
   command: number,
   payload: number[] | Uint8Array,
   match: (frame: KissFrame) => boolean,
   options: LinkOptions,
+  timeoutMs = 3000,
 ): Promise<KissFrame | null> => {
   link.clear();
   await send(link, command, payload);
   return link.waitForFrame(
     (frame) => frame.command === command && match(frame),
-    scaled(3000, options),
+    scaled(timeoutMs, options),
   );
 };
 
@@ -160,9 +166,32 @@ export const readFirmwareVersion = async (
   const bytes = await readBytes(link, CMD_FW_VERSION, [0x00], 2, options);
   if (!bytes) return null;
   return {
-    version: `${bytes[0]}.${bytes[1]}`,
+    version: formatRnodeVersion(bytes[0], bytes[1]),
     build: bytes.length >= 6 ? readUint32BE(bytes, 2) : null,
   };
+};
+
+const ascii = new TextDecoder("ascii");
+
+/**
+ * Our build of the firmware, e.g. "1.86-tema.1" (CMD_FORK_VERSION with
+ * exactly one 0x00: every payload byte gets a reply). Upstream firmware
+ * and our builds before tema.1 ignore the query: null after about a
+ * second. Any 1-32 printable characters are taken as they are.
+ */
+export const readForkVersion = async (
+  link: SerialLink,
+  options: LinkOptions = {},
+): Promise<string | null> => {
+  const reply = await request(
+    link,
+    CMD_FORK_VERSION,
+    [0x00],
+    (frame) => isVersionText(ascii.decode(frame.payload)),
+    options,
+    1000,
+  );
+  return reply ? ascii.decode(reply.payload) : null;
 };
 
 const readOneByte = async (

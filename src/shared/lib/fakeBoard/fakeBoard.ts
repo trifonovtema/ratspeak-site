@@ -54,6 +54,11 @@ export interface FakeBoardScenario {
   blank?: boolean;
   /** The version the running firmware reports (default "1.85"). */
   firmwareVersion?: string;
+  /**
+   * What it answers to CMD_FORK_VERSION (default "1.85-tema.1", an older
+   * build of ours than the e2e release); null: upstream firmware, silent.
+   */
+  forkVersion?: string | null;
   /** BOARD_MODEL the firmware reports (default 0x3F, Heltec V4). */
   boardModel?: number;
   /** The radio settings in use at the start. */
@@ -74,6 +79,8 @@ const CMD = {
   BOARD: 0x47,
   PLATFORM: 0x48,
   FW_VERSION: 0x50,
+  FORK_VERSION: 0xef,
+  LOG: 0x80,
   ROM_READ: 0x51,
   ROM_WRITE: 0x52,
   CONF_SAVE: 0x53,
@@ -202,6 +209,9 @@ export class FakeBoard {
   firmwareVersion: string;
   /** What the fake esptool writes: the version of the release. */
   readonly flashedVersion = "1.86";
+  /** Our build of it, as the e2e release's manifest says. */
+  readonly flashedForkVersion = "1.86-tema.2";
+  forkVersion: string | null;
   savedRadio: FakeRadio | null = null;
   /** How many times erase-flash ran. */
   erasedCount = 0;
@@ -229,6 +239,10 @@ export class FakeBoard {
     this.radio = { ...this.scenario.radio };
     this.hasFirmware = !this.scenario.blank;
     this.firmwareVersion = this.scenario.firmwareVersion ?? "1.85";
+    this.forkVersion =
+      this.scenario.forkVersion === undefined
+        ? "1.85-tema.1"
+        : this.scenario.forkVersion;
     if (this.scenario.provisioned) this.provision();
     if (this.scenario.damagedDeviceInfo) {
       this.eeprom[ADDR_INFO_LOCK] = INFO_LOCK_BYTE;
@@ -339,6 +353,19 @@ export class FakeBoard {
         if (first === 0x73) {
           this.hostLinked = true;
           this.reply(CMD.DETECT, [0x46]);
+        }
+        break;
+      case CMD.FORK_VERSION:
+        // Upstream firmware has no such command and stays silent. Ours
+        // answers once per payload byte, with a log line in between as a
+        // real board may send one.
+        if (this.forkVersion === null) break;
+        for (let byte = 0; byte < payload.length; byte += 1) {
+          this.reply(CMD.LOG, new TextEncoder().encode("[urns] tick"));
+          this.reply(
+            CMD.FORK_VERSION,
+            new TextEncoder().encode(this.forkVersion),
+          );
         }
         break;
       case CMD.LEAVE:

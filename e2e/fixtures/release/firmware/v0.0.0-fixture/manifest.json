@@ -6,6 +6,7 @@
     "env": "heltec32v4pa_urns",
     "chip": "ESP32-S3",
     "version": "1.86",
+    "forkVersion": "1.86-tema.2",
     "commit": "804fed3c0ffee000000000000000000000000000",
     "baudRate": 921600,
     "appHash": "7486da8f1e13943fae21a0b043f1e99640d7d8ebafb25266478b5cddae1272b5",
@@ -53,24 +54,26 @@
   },
   "apps": [
     {
-      "name": "Tema-Ratspeak-1.1.1.apk",
-      "url": "/files/v0.0.0-fixture/Tema-Ratspeak-1.1.1.apk",
+      "name": "Tema-Ratspeak-1.1.1-tema.1.apk",
+      "url": "/files/v0.0.0-fixture/Tema-Ratspeak-1.1.1-tema.1.apk",
       "size": 46800000,
       "sha256": "dd37c2d7274f7ea982cb83390c36918fee9ce8889073c44b68cdc00bdb8c3e04",
       "platform": "android",
       "version": "1.1.1",
+      "forkVersion": "1.1.1-tema.1",
       "variant": "release",
-      "mirror": "https://github.com/trifonovtema/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1.apk"
+      "mirror": "https://github.com/trifonovtema/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1-tema.1.apk"
     },
     {
-      "name": "Tema-Ratspeak-1.1.1-macos-debug.zip",
-      "url": "/files/v0.0.0-fixture/Tema-Ratspeak-1.1.1-macos-debug.zip",
+      "name": "Tema-Ratspeak-1.1.1-tema.1-macos-debug.zip",
+      "url": "/files/v0.0.0-fixture/Tema-Ratspeak-1.1.1-tema.1-macos-debug.zip",
       "size": 60000000,
       "sha256": "348a629f5ceed032c3e8706ec47d9bfafb00fb4250b018dd965435ca50cb836e",
       "platform": "macos",
       "version": "1.1.1",
+      "forkVersion": "1.1.1-tema.1",
       "variant": "debug",
-      "mirror": "https://github.com/trifonovtema/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1-macos-debug.zip"
+      "mirror": "https://github.com/trifonovtema/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1-tema.1-macos-debug.zip"
     }
   ],
   "notices": [

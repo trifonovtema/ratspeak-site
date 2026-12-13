@@ -104,7 +104,7 @@ export const FlashWizard = () => {
                 data-testid="firmware-version"
               >
                 {t("flash.release.details", {
-                  version: firmware.version,
+                  version: firmware.forkVersion ?? firmware.version,
                   commit: firmware.commit.slice(0, 7),
                   release: release.manifest.version,
                 })}
@@ -114,7 +114,12 @@ export const FlashWizard = () => {
         </section>
 
         {supported && (
-          <ConnectStep releaseAppHash={firmware?.appHash ?? null} />
+          <ConnectStep
+            release={{
+              appHash: firmware?.appHash ?? null,
+              forkVersion: firmware?.forkVersion ?? null,
+            }}
+          />
         )}
         {supported && firmware && <FlashPanel firmware={firmware} />}
         {supported && <BoardToolsPanel />}

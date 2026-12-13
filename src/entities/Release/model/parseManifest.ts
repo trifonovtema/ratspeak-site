@@ -1,4 +1,5 @@
 import { isSha256Hex } from "@/shared/lib/bytes.ts";
+import { isVersionText } from "@/shared/lib/forkVersion.ts";
 
 import type {
   AppPlatform,
@@ -101,6 +102,18 @@ const parseFile = (
   return asset;
 };
 
+/** Optional (older manifests have none); when present, 1-32 printable characters. */
+const parseForkVersion = (
+  raw: unknown,
+  path: string,
+  errors: string[],
+): string | null => {
+  if (raw === undefined || raw === null) return null;
+  if (isVersionText(raw)) return raw;
+  errors.push(`${path}.forkVersion is not 1-32 printable characters`);
+  return null;
+};
+
 const parseFirmware = (
   raw: unknown,
   base: string,
@@ -163,12 +176,14 @@ const parseFirmware = (
     }
   });
 
+  const forkVersion = parseForkVersion(raw.forkVersion, "firmware", errors);
   const source = parseFile(raw.source, "firmware.source", base, errors);
   if (errors.length > start || !source) return null;
   return {
     env: raw.env as string,
     chip: raw.chip as string,
     version: raw.version as string,
+    forkVersion,
     commit: raw.commit as string,
     baudRate: raw.baudRate as number,
     appHash: raw.appHash as string,
@@ -221,6 +236,7 @@ const parseApps = (
       ...file,
       platform: entry.platform as AppPlatform,
       version: entry.version,
+      forkVersion: parseForkVersion(entry.forkVersion, path, errors),
       variant,
     });
   });

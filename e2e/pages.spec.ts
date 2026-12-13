@@ -49,18 +49,23 @@ test("downloads come from the site, with GitHub as a mirror", async ({
   request,
 }) => {
   await page.goto("/downloads");
+  // Our build versions: the firmware's and the apps'.
+  await expect(page.getByTestId("downloads-firmware-version")).toContainText(
+    "firmware 1.86-tema.2",
+  );
   const android = page.getByTestId("download-android");
+  await expect(android).toContainText("Version 1.1.1-tema.1");
   await expect(
     android.getByRole("link", { name: "Download APK" }),
   ).toHaveAttribute(
     "href",
-    /^http:\/\/localhost:\d+\/files\/v0\.0\.0-fixture\/Tema-Ratspeak-1\.1\.1\.apk$/,
+    /^http:\/\/localhost:\d+\/files\/v0\.0\.0-fixture\/Tema-Ratspeak-1\.1\.1-tema\.1\.apk$/,
   );
   await expect(
     android.getByRole("link", { name: "Mirror: GitHub" }),
   ).toHaveAttribute(
     "href",
-    "https://github.com/trifonovtema/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1.apk",
+    "https://github.com/trifonovtema/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1-tema.1.apk",
   );
   await expect(android).toContainText("Install unknown apps");
   const mac = page.getByTestId("download-macos");
@@ -68,7 +73,7 @@ test("downloads come from the site, with GitHub as a mirror", async ({
     mac.getByRole("link", { name: "Download for Mac" }),
   ).toHaveAttribute(
     "href",
-    /\/files\/v0\.0\.0-fixture\/Tema-Ratspeak-1\.1\.1-macos-debug\.zip$/,
+    /\/files\/v0\.0\.0-fixture\/Tema-Ratspeak-1\.1\.1-tema\.1-macos-debug\.zip$/,
   );
   await expect(mac).toContainText("Open Anyway");
   await expect(mac).toContainText("test build");
