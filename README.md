@@ -220,7 +220,10 @@ Ansible nginx role already installed nginx and certbot, the ACME webroot
 It never touches tema-slalom's nginx files, certificate, containers or
 compose project; it stops if another enabled site already serves the
 domain, or if another container uses the port; and it runs `nginx -t`
-before reloading, rolling the site file back if the test fails.
+before reloading. If that test or a step before it fails, it undoes only
+what this run changed (the previous site file put back, or a new one and
+the link it added removed), leaves anything it did not touch, says which
+it did, and does not reload nginx.
 
 ### First time
 

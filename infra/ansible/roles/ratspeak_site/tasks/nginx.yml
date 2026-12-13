@@ -1,12 +1,18 @@
 ---
 # The site file is rendered HTTP-only until the certificate exists, then
-# with HTTPS. A change that fails `nginx -t` is rolled back, so tema-slalom
-# keeps running on the old configuration.
+# with HTTPS. If a step or `nginx -t` fails, what this run changed is put
+# back and nginx is not reloaded, so tema-slalom keeps running on the old
+# configuration.
 
 - name: Look for the certificate
   ansible.builtin.stat:
     path: "/etc/letsencrypt/live/{{ ratspeak_site_domain }}/fullchain.pem"
   register: ratspeak_site_cert
+
+- name: Look at the enabled site before changing it
+  ansible.builtin.stat:
+    path: "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
+  register: ratspeak_site_enabled_before
 
 - name: Write and check the nginx site
   block:
@@ -41,6 +47,8 @@
       when: ratspeak_site_conf.changed or ratspeak_site_link.changed
       register: ratspeak_site_nginx_test
 
+  # Undo only what this run changed: a file or link it did not touch (or
+  # could not, e.g. a regular file where the link goes) stays as it was.
   rescue:
     - name: Put the previous site file back
       ansible.builtin.copy:
@@ -50,27 +58,65 @@
         owner: root
         group: root
         mode: "0644"
-      when: ratspeak_site_conf.backup_file is defined
+      when:
+        - ratspeak_site_conf.changed | default(false)
+        - ratspeak_site_conf.backup_file is defined
+      register: ratspeak_site_conf_restored
 
-    - name: Remove the new site (there was none before)
+    - name: Remove the new site file (there was none before)
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "/etc/nginx/sites-available/{{ ratspeak_site_nginx_name }}"
         state: absent
-      loop:
-        - "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
-        - "/etc/nginx/sites-available/{{ ratspeak_site_nginx_name }}"
-      when: ratspeak_site_conf.backup_file is not defined
+      when:
+        - ratspeak_site_conf.changed | default(false)
+        - ratspeak_site_conf.backup_file is not defined
+      register: ratspeak_site_conf_removed
+
+    - name: Remove the link this run added
+      ansible.builtin.file:
+        path: "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
+        state: absent
+      when:
+        - ratspeak_site_link.changed | default(false)
+        - not ratspeak_site_enabled_before.stat.exists
+      register: ratspeak_site_link_removed
+
+    - name: Point the link back where it was
+      ansible.builtin.file:
+        src: "{{ ratspeak_site_enabled_before.stat.lnk_source }}"
+        dest: "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
+        state: link
+        force: true
+      when:
+        - ratspeak_site_link.changed | default(false)
+        - ratspeak_site_enabled_before.stat.islnk | default(false)
+      register: ratspeak_site_link_restored
 
     - name: Stop here
       ansible.builtin.fail:
         msg: >-
           {% if ratspeak_site_nginx_test is defined and ratspeak_site_nginx_test is failed -%}
-          nginx -t rejected the new site configuration; it was rolled back and
-          nginx was not reloaded. See the output of "Test the nginx configuration".
+          nginx -t rejected the configuration (the error may also be in
+          another site: see the output of "Test the nginx configuration").
           {%- else -%}
-          "{{ ansible_failed_task.name }}" failed: {{ ansible_failed_result.msg | default('see its output above') }}.
-          The site file was rolled back and nginx was not reloaded.
+          "{{ ansible_failed_task.name }}" failed:
+          {{ ansible_failed_result.msg | default('see its output above') }}.
           {%- endif %}
+          {% if ratspeak_site_conf_restored is not skipped -%}
+          The previous site file was put back.
+          {%- elif ratspeak_site_conf_removed is not skipped -%}
+          The new site file was removed.
+          {%- else -%}
+          The site file was not changed by this run and was left as it is.
+          {%- endif %}
+          {% if ratspeak_site_link_removed is not skipped -%}
+          The link this run added in sites-enabled was removed.
+          {%- elif ratspeak_site_link_restored is not skipped -%}
+          The link in sites-enabled points where it did before.
+          {%- else -%}
+          sites-enabled was not changed by this run and was left as it is.
+          {%- endif %}
+          nginx was not reloaded.
 
 - name: Reload nginx now if the site changed
   ansible.builtin.meta: flush_handlers
