@@ -151,19 +151,27 @@ make release                       # or: TAG=v2026.12.13 make release
 
 1. Takes the firmware build from `../rnode-urns/.pio_build/heltec32v4pa_urns/`
    and `boot_app0.bin` from PlatformIO, and checks the app's embedded hash.
+   Our firmware version is made as the fork's `fw_version.py` makes it
+   (MAJ/MIN from `RNode_Firmware/Config.h` plus `ratspeak/VERSION`, both
+   read at the commit below, e.g. `1.86-tema.1`); the build writes it
+   into `firmware.bin`, so the script stops if the binary does not carry
+   it (built before `ratspeak/VERSION` changed: rebuild).
 2. Checks that the build matches a commit: no uncommitted changes in
    rnode-urns, and no commit after the build changed a build input
    (otherwise: rebuild with `make rs-build` in rnode-urns, or set
    `FIRMWARE_COMMIT=<sha>` to the commit you built).
 3. Archives rnode-urns at that commit:
    `rnode-urns-<sha12>-source.tar.gz` (the GPL source of the binaries).
-4. Copies the APK (`../dist/Tema-Ratspeak-<version>.apk`, else the debug
-   APK), zips the macOS app with `ditto` (the release bundle from
-   `make mac-release` in the Ratspeak fork as `Tema-Ratspeak-<version>-macos.zip`,
-   else the debug bundle as `…-macos-debug.zip`, shown as a test build)
-   and copies Ratspeak's `LICENSE` as `Ratspeak-LICENSE.txt`. All of it
-   comes from `APP_DIR` (default `../Ratspeak`; a worktree of another
-   branch works, e.g. `APP_DIR=../sos-wt make release`), and the Ratspeak
+4. Reads the apps' version with `fork/version.sh` in `APP_DIR`
+   (`1.1.1-tema.1`; a checkout without it stops the release), copies the
+   APK (`../dist/Tema-Ratspeak-<1.1.1-tema.1>.apk`, else the debug APK),
+   zips the macOS app with `ditto` (the release bundle from
+   `make mac-release` in the Ratspeak fork as
+   `Tema-Ratspeak-<1.1.1-tema.1>-macos.zip`, else the debug bundle as
+   `…-macos-debug.zip`, shown as a test build) and copies Ratspeak's
+   `LICENSE` as `Ratspeak-LICENSE.txt`. All of it comes from `APP_DIR`
+   (default `../Ratspeak`; a worktree of another branch works, e.g.
+   `APP_DIR=../sos-wt make release`), and the Ratspeak
    commit at its HEAD goes into the manifest (`commit` on each app,
    `dirty` if the checkout had uncommitted changes) and the notes.
 5. Writes `release/out/<tag>/firmware/manifest.json`, the downloads to

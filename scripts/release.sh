@@ -15,12 +15,12 @@
 #   FIRMWARE_ENV     PlatformIO env                        (heltec32v4pa_urns)
 #   FIRMWARE_COMMIT  commit the binaries were built from   (HEAD, checked)
 #   APP_DIR          the Ratspeak checkout the apps were built in ($RATSPEAK_ROOT/Ratspeak;
-#                    a worktree of another branch works); version, commit, macOS
-#                    bundle and LICENSE all come from it
+#                    a worktree of another branch works); version (fork/version.sh,
+#                    e.g. 1.1.1-tema.1), commit, macOS bundle and LICENSE come from it
 #   APP_COMMIT       Ratspeak commit the apps were built from, 7-40 lowercase hex
 #                    (HEAD of APP_DIR; given, it is recorded as is: no branch,
 #                    no check for local changes)
-#   APK              Android package   ($RATSPEAK_ROOT/dist/Tema-Ratspeak-<version>.apk,
+#   APK              Android package   ($RATSPEAK_ROOT/dist/Tema-Ratspeak-<1.1.1-tema.1>.apk,
 #                                       else the debug APK)
 #   MAC_APP          macOS app bundle  (release bundle, else the debug bundle)
 #   WORKTREE         checkout of the firmware branch       (release/firmware-worktree)
@@ -117,7 +117,35 @@ config_at() { git -C "$FIRMWARE_DIR" show "$FIRMWARE_COMMIT:RNode_Firmware/Confi
 MAJ=$(config_at | awk '/define MAJ_VERS/ {print $3; exit}')
 MIN=$(config_at | awk '/define MIN_VERS/ {print $3; exit}')
 [[ -n $MAJ && -n $MIN ]] || die "no MAJ_VERS/MIN_VERS in RNode_Firmware/Config.h"
-FW_VERSION=$((MAJ)).$((MIN))
+# As CMD_FW_VERSION reads on the site and in rnodeconf: 1.86, 1.05.
+FW_VERSION=$(printf '%d.%02d' $((MAJ)) $((MIN)))
+
+# Our build (what CMD_FORK_VERSION answers), as the fork's fw_version.py
+# makes it: FW_VERSION plus ratspeak/VERSION, both at FIRMWARE_COMMIT. The
+# build writes it into firmware.bin, so finding it there also shows the
+# binary was built with this ratspeak/VERSION.
+FW_SUFFIX=$(git -C "$FIRMWARE_DIR" show "$FIRMWARE_COMMIT:ratspeak/VERSION" 2>/dev/null | tr -d '[:space:]')
+[[ $FW_SUFFIX =~ ^tema\.[1-9][0-9]*$ ]] \
+  || die "ratspeak/VERSION at $SHORT is '${FW_SUFFIX}', expected tema.N (firmware from before builds had a version?)"
+FW_FORK_VERSION=$FW_VERSION-$FW_SUFFIX
+python3 - "$BUILD/firmware.bin" "$FW_FORK_VERSION" <<'PY' \
+  || die "firmware.bin does not carry $FW_FORK_VERSION: it was built with another ratspeak/VERSION; rebuild it (make rs-build in $FIRMWARE_DIR)"
+import re, sys
+data = open(sys.argv[1], "rb").read()
+# Not followed by a digit: 1.86-tema.1 must not match inside 1.86-tema.12.
+sys.exit(0 if re.search(re.escape(sys.argv[2].encode()) + rb"(?![0-9])", data) else 1)
+PY
+
+# The apps' versions, read before anything is deleted or written.
+APP_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' \
+  "$APP_DIR/src-tauri/tauri.conf.json" 2>/dev/null || echo "")
+[[ -n $APP_VERSION ]] || die "cannot read the app version from $APP_DIR/src-tauri/tauri.conf.json"
+# Our build of the apps, as Settings > About shows it: 1.1.1-tema.1.
+[[ -f $APP_DIR/fork/version.sh ]] \
+  || die "$APP_DIR/fork/version.sh is missing: point APP_DIR at a Ratspeak checkout with the fork's version (fork/VERSION)"
+APP_FORK_VERSION=$(bash "$APP_DIR/fork/version.sh") || die "$APP_DIR/fork/version.sh failed"
+[[ $APP_FORK_VERSION == "$APP_VERSION"-tema.* ]] \
+  || die "fork/version.sh says $APP_FORK_VERSION, but tauri.conf.json has $APP_VERSION"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/firmware" "$OUT/assets"
@@ -127,12 +155,9 @@ cp "$BOOT_APP0" "$OUT/firmware/boot_app0.bin"
 SOURCE=rnode-urns-$SHORT-source.tar.gz
 git -C "$FIRMWARE_DIR" archive --format=tar.gz --prefix="rnode-urns-$SHORT/" \
   -o "$OUT/assets/$SOURCE" "$FIRMWARE_COMMIT"
-note "firmware $FW_VERSION from rnode-urns $SHORT; source archive $SOURCE"
+note "firmware $FW_FORK_VERSION from rnode-urns $SHORT; source archive $SOURCE"
 
 # --- Apps ---------------------------------------------------------------
-APP_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' \
-  "$APP_DIR/src-tauri/tauri.conf.json" 2>/dev/null || echo "")
-[[ -n $APP_VERSION ]] || die "cannot read the app version from $APP_DIR/src-tauri/tauri.conf.json"
 
 # The binaries carry no commit id: record the checkout they were built in.
 # Uncommitted changes are noted (in the manifest and the notes), not refused:
@@ -150,19 +175,19 @@ if [[ -z ${APP_COMMIT:-} ]]; then
   APP_BRANCH=$(git -C "$APP_DIR" branch --show-current 2>/dev/null || true)
 fi
 APP_SHORT=${APP_COMMIT:0:12}
-note "Ratspeak $APP_VERSION from $APP_DIR at $APP_SHORT${APP_BRANCH:+ ($APP_BRANCH)}$([[ $APP_DIRTY == true ]] && echo ', with uncommitted changes')"
+note "Ratspeak $APP_FORK_VERSION from $APP_DIR at $APP_SHORT${APP_BRANCH:+ ($APP_BRANCH)}$([[ $APP_DIRTY == true ]] && echo ', with uncommitted changes')"
 
 APK_VARIANT=release
 if [[ -z ${APK:-} ]]; then
-  APK=$RATSPEAK_ROOT/dist/Tema-Ratspeak-$APP_VERSION.apk
+  APK=$RATSPEAK_ROOT/dist/Tema-Ratspeak-$APP_FORK_VERSION.apk
   if [[ ! -f $APK ]]; then
     APK=$APP_DIR/src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
     APK_VARIANT=debug
   fi
 fi
 [[ $APK == *debug* ]] && APK_VARIANT=debug
-APK_NAME=Tema-Ratspeak-$APP_VERSION.apk
-[[ $APK_VARIANT == debug ]] && APK_NAME=Tema-Ratspeak-$APP_VERSION-debug.apk
+APK_NAME=Tema-Ratspeak-$APP_FORK_VERSION.apk
+[[ $APK_VARIANT == debug ]] && APK_NAME=Tema-Ratspeak-$APP_FORK_VERSION-debug.apk
 if [[ -f $APK ]]; then
   cp "$APK" "$OUT/assets/$APK_NAME"
   note "Android: $APK ($APK_VARIANT)"
@@ -180,8 +205,8 @@ if [[ -z ${MAC_APP:-} ]]; then
   fi
 fi
 [[ $MAC_APP == */debug/* ]] && MAC_VARIANT=debug
-MAC_NAME=Tema-Ratspeak-$APP_VERSION-macos.zip
-[[ $MAC_VARIANT == debug ]] && MAC_NAME=Tema-Ratspeak-$APP_VERSION-macos-debug.zip
+MAC_NAME=Tema-Ratspeak-$APP_FORK_VERSION-macos.zip
+[[ $MAC_VARIANT == debug ]] && MAC_NAME=Tema-Ratspeak-$APP_FORK_VERSION-macos-debug.zip
 if [[ -d $MAC_APP ]] && command -v ditto >/dev/null; then
   # ditto keeps the bundle's symlinks, extended attributes and permissions.
   ditto -c -k --keepParent "$MAC_APP" "$OUT/assets/$MAC_NAME"
@@ -204,12 +229,13 @@ fi
 # Firmware files are named relative to the manifest (/firmware/<tag>/ on the
 # site). Downloads are served from /files/<tag>/ on the site, with the
 # GitHub Release asset as a mirror (release downloads are slow in Russia).
-python3 - "$OUT" "$TAG" "$DOWNLOAD_BASE" "$FIRMWARE_ENV" "$FW_VERSION" "$FIRMWARE_COMMIT" \
-  "$APP_HASH" "$SOURCE" "$APP_VERSION" "$APK_NAME" "$APK_VARIANT" "$MAC_NAME" "$MAC_VARIANT" \
-  "$LICENSE_NAME" "$APP_COMMIT" "$APP_DIRTY" <<'PY'
+python3 - "$OUT" "$TAG" "$DOWNLOAD_BASE" "$FIRMWARE_ENV" "$FW_VERSION" "$FW_FORK_VERSION" \
+  "$FIRMWARE_COMMIT" "$APP_HASH" "$SOURCE" "$APP_VERSION" "$APP_FORK_VERSION" "$APK_NAME" \
+  "$APK_VARIANT" "$MAC_NAME" "$MAC_VARIANT" "$LICENSE_NAME" "$APP_COMMIT" "$APP_DIRTY" <<'PY'
 import datetime, hashlib, json, os, sys
-(out, tag, base, env, fw_version, commit, app_hash, source, app_version,
- apk, apk_variant, mac, mac_variant, license_name, app_commit, app_dirty) = sys.argv[1:]
+(out, tag, base, env, fw_version, fw_fork_version, commit, app_hash, source, app_version,
+ app_fork_version, apk, apk_variant, mac, mac_variant, license_name, app_commit,
+ app_dirty) = sys.argv[1:]
 
 def info(path, url, **extra):
     data = open(path, "rb").read()
@@ -224,18 +250,22 @@ layout = [("bootloader", "bootloader.bin", "0x0"), ("partitions", "partitions.bi
           ("boot_app0", "boot_app0.bin", "0xe000"), ("app", "firmware.bin", "0x10000")]
 files = [info(os.path.join(out, "firmware", name), name, role=role, offset=offset)
          for role, name, offset in layout]
-# The Ratspeak commit the apps were built from ("dirty": local changes too).
-built = {"commit": app_commit, **({"dirty": True} if app_dirty == "true" else {})}
+# Upstream's version and ours; the Ratspeak commit the apps were built from
+# ("dirty": local changes too).
+built = {"version": app_version, "forkVersion": app_fork_version, "commit": app_commit,
+         **({"dirty": True} if app_dirty == "true" else {})}
 apps = []
 if apk:
-    apps.append(asset(apk, platform="android", version=app_version, variant=apk_variant, **built))
+    apps.append(asset(apk, platform="android", variant=apk_variant, **built))
 if mac:
-    apps.append(asset(mac, platform="macos", version=app_version, variant=mac_variant, **built))
+    apps.append(asset(mac, platform="macos", variant=mac_variant, **built))
 manifest = {
     "schema": 1,
     "version": tag,
     "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "firmware": {"env": env, "chip": "ESP32-S3", "version": fw_version, "commit": commit,
+    # version: what CMD_FW_VERSION answers; forkVersion: what CMD_FORK_VERSION does.
+    "firmware": {"env": env, "chip": "ESP32-S3", "version": fw_version,
+                 "forkVersion": fw_fork_version, "commit": commit,
                  "baudRate": 921600, "appHash": app_hash, "files": files,
                  "source": asset(source)},
     "apps": apps,
@@ -249,12 +279,12 @@ PY
 {
   echo "Unofficial build based on Reticulum, Ratspeak and URNS; not made or endorsed by those projects."
   echo
-  echo "- Firmware $FW_VERSION for Heltec WiFi LoRa 32 V4 (\`$FIRMWARE_ENV\`), built from rnode-urns \`$SHORT\`. Flash it from the site. The complete source of this build is \`$SOURCE\` (GNU GPL v3)."
+  echo "- Firmware $FW_FORK_VERSION for Heltec WiFi LoRa 32 V4 (\`$FIRMWARE_ENV\`), built from rnode-urns \`$SHORT\`. Flash it from the site. The complete source of this build is \`$SOURCE\` (GNU GPL v3)."
   if [[ -n $APK_NAME || -n $MAC_NAME ]]; then
     echo "- The apps are built from Ratspeak \`$APP_SHORT\`${APP_BRANCH:+ (branch \`$APP_BRANCH\`)}$([[ $APP_DIRTY == true ]] && echo ' with uncommitted changes')."
   fi
-  [[ -n $APK_NAME ]] && echo "- Ratspeak $APP_VERSION for Android: \`$APK_NAME\` ($APK_VARIANT build)."
-  [[ -n $MAC_NAME ]] && echo "- Ratspeak $APP_VERSION for macOS (Apple silicon, not signed by Apple): \`$MAC_NAME\` ($MAC_VARIANT build)."
+  [[ -n $APK_NAME ]] && echo "- Ratspeak $APP_FORK_VERSION for Android: \`$APK_NAME\` ($APK_VARIANT build)."
+  [[ -n $MAC_NAME ]] && echo "- Ratspeak $APP_FORK_VERSION for macOS (Apple silicon, not signed by Apple): \`$MAC_NAME\` ($MAC_VARIANT build)."
   [[ -n $LICENSE_NAME ]] && echo "- Ratspeak is distributed under the Reticulum License: see \`$LICENSE_NAME\`."
   true
 } >"$OUT/notes.md"
@@ -307,7 +337,7 @@ mkdir "$WORKTREE/$TAG"
 cp "$OUT/firmware/"* "$WORKTREE/$TAG/"
 cp "$OUT/latest.json" "$WORKTREE/latest.json"
 git_wt add "$TAG" latest.json
-git_wt commit --quiet -m "firmware: add $TAG (rnode-urns $SHORT, firmware $FW_VERSION) as the latest release"
+git_wt commit --quiet -m "firmware: add $TAG (rnode-urns $SHORT, firmware $FW_FORK_VERSION) as the latest release"
 note "firmware branch: $(git_wt log --oneline -1)"
 
 # --- What to run --------------------------------------------------------
