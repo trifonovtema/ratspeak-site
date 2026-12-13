@@ -7,7 +7,10 @@ export type FirmwareFileRole =
 /** A file offered for download: its URL is absolute. */
 export interface ReleaseAsset {
   name: string;
+  /** On the site's own server (resolved against the manifest's URL). */
   url: string;
+  /** The same file as a GitHub Release asset, if published there. */
+  mirror?: string;
   size: number;
   sha256: string;
 }

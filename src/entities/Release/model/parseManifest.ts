@@ -85,7 +85,20 @@ const parseFile = (
   const name = isNonEmptyString(raw.name)
     ? raw.name
     : decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "");
-  return { name, url, size: raw.size as number, sha256: raw.sha256 as string };
+  const asset: ReleaseAsset = {
+    name,
+    url,
+    size: raw.size as number,
+    sha256: raw.sha256 as string,
+  };
+  if (raw.mirror !== undefined) {
+    if (typeof raw.mirror !== "string" || !/^https:\/\//.test(raw.mirror)) {
+      errors.push(`${path}.mirror is not an https URL`);
+      return null;
+    }
+    asset.mirror = raw.mirror;
+  }
+  return asset;
 };
 
 const parseFirmware = (

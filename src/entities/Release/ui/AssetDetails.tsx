@@ -18,6 +18,16 @@ export const AssetDetails = ({ asset }: { asset: ReleaseAsset }) => {
       <dd>
         <HashValue value={asset.sha256} />
       </dd>
+      {asset.mirror && (
+        <dd className="col-span-2">
+          <a
+            href={asset.mirror}
+            className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            {t("common.mirror")}
+          </a>
+        </dd>
+      )}
     </dl>
   );
 };

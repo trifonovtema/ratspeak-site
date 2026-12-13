@@ -4,19 +4,25 @@ import * as path from "node:path";
 import type { Plugin } from "vite";
 
 /*
- * Serves a release to the dev and preview servers, the way the `firmware`
- * branch serves it through raw.githubusercontent.com in production:
+ * Serves a release to the dev and preview servers under the same paths the
+ * production server uses (infra/ansible copies it there):
  *
- *   /releases/local/latest.json      index of the release `make release`
- *                                    staged last (tag in release/out/LATEST)
- *   /releases/local/<tag>/<file>     release/out/<tag>/firmware/<file>
- *   /releases/fixture/<path>         e2e/fixtures/release/<path> (Playwright)
+ *   /firmware/latest.json        { schema, version, manifest: "<tag>/manifest.json" }
+ *   /firmware/<tag>/<file>       manifest.json and the firmware images
+ *   /files/<tag>/<file>          APK, macOS zip, firmware source, license
  *
+ * Normal modes serve the release `make release` staged last (tag in
+ * release/out/LATEST, files in release/out/<tag>/firmware and /assets).
+ * The e2e mode serves e2e/fixtures/release/{firmware,files} instead.
  * Only in Vite's own servers: production builds never contain these files.
  */
 const CONTENT_TYPES: Record<string, string> = {
   ".json": "application/json",
   ".bin": "application/octet-stream",
+  ".apk": "application/vnd.android.package-archive",
+  ".zip": "application/zip",
+  ".gz": "application/gzip",
+  ".txt": "text/plain; charset=utf-8",
 };
 
 export type ReleaseResponse =
@@ -32,18 +38,19 @@ const inside = (dir: string, rest: string): string | null => {
 export const resolveRelease = (
   root: string,
   url: string,
+  mode: string,
 ): ReleaseResponse | null => {
-  const match = /^\/releases\/(local|fixture)\/([^?#]+)/.exec(url);
+  const match = /^\/(firmware|files)\/([^?#]+)/.exec(url);
   if (!match) return null;
-  const [, source, rest] = match;
-  if (source === "fixture") {
-    const file = inside(path.join(root, "e2e/fixtures/release"), rest);
+  const [, area, rest] = match;
+  if (mode === "e2e") {
+    const file = inside(path.join(root, "e2e/fixtures/release", area), rest);
     return file ? { kind: "file", file } : null;
   }
   const latest = path.join(root, "release/out/LATEST");
   if (!existsSync(latest)) return null;
   const tag = readFileSync(latest, "utf8").trim();
-  if (rest === "latest.json") {
+  if (area === "firmware" && rest === "latest.json") {
     const body = JSON.stringify({
       schema: 1,
       version: tag,
@@ -53,21 +60,23 @@ export const resolveRelease = (
   }
   const prefix = `${tag}/`;
   if (!rest.startsWith(prefix)) return null;
+  const folder = area === "firmware" ? "firmware" : "assets";
   const file = inside(
-    path.join(root, "release/out", tag, "firmware"),
+    path.join(root, "release/out", tag, folder),
     rest.slice(prefix.length),
   );
   return file ? { kind: "file", file } : null;
 };
 
 export const releasesPlugin = (root: string): Plugin => {
+  let mode = "development";
   const middleware = (
     req: IncomingMessage,
     res: ServerResponse,
     next: () => void,
   ) => {
-    if (!req.url?.startsWith("/releases/")) return next();
-    const found = resolveRelease(root, req.url);
+    if (!req.url || !/^\/(firmware|files)\//.test(req.url)) return next();
+    const found = resolveRelease(root, req.url, mode);
     res.setHeader("Cache-Control", "no-cache");
     if (!found) {
       res.statusCode = 404;
@@ -86,6 +95,9 @@ export const releasesPlugin = (root: string): Plugin => {
   };
   return {
     name: "ratspeak-releases",
+    configResolved(config) {
+      mode = config.mode;
+    },
     configureServer(server) {
       server.middlewares.use(middleware);
     },

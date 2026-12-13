@@ -95,6 +95,39 @@ describe("parseManifest", () => {
     });
   });
 
+  it("serves downloads from the site and keeps their GitHub mirror", () => {
+    const valid = validManifest();
+    const raw = {
+      ...valid,
+      apps: [
+        {
+          ...valid.apps[0],
+          url: "/files/v1/Tema-Ratspeak-1.1.1.apk",
+          mirror:
+            "https://github.com/o/r/releases/download/v1/Tema-Ratspeak-1.1.1.apk",
+        },
+      ],
+    };
+    const result = parseManifest(raw, BASE);
+    expect(result.ok && result.manifest.apps[0]).toMatchObject({
+      url: "https://rns.example/files/v1/Tema-Ratspeak-1.1.1.apk",
+      mirror:
+        "https://github.com/o/r/releases/download/v1/Tema-Ratspeak-1.1.1.apk",
+    });
+  });
+
+  it("refuses a mirror that is not https", () => {
+    const valid = validManifest();
+    const raw = {
+      ...valid,
+      apps: [{ ...valid.apps[0], mirror: "javascript:alert(1)" }],
+    };
+    const result = parseManifest(raw, BASE);
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors[0]).toMatch(/mirror is not an https URL/);
+  });
+
   it("allows a release without firmware or apps", () => {
     const raw = {
       ...validManifest(),

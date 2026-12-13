@@ -44,8 +44,9 @@ test.describe("in a Russian browser", () => {
   });
 });
 
-test("downloads link the GitHub release files and explain each platform", async ({
+test("downloads come from the site, with GitHub as a mirror", async ({
   page,
+  request,
 }) => {
   await page.goto("/downloads");
   const android = page.getByTestId("download-android");
@@ -53,13 +54,22 @@ test("downloads link the GitHub release files and explain each platform", async 
     android.getByRole("link", { name: "Download APK" }),
   ).toHaveAttribute(
     "href",
-    "https://github.com/OWNER/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1.apk",
+    /^http:\/\/localhost:\d+\/files\/v0\.0\.0-fixture\/Tema-Ratspeak-1\.1\.1\.apk$/,
+  );
+  await expect(
+    android.getByRole("link", { name: "Mirror: GitHub" }),
+  ).toHaveAttribute(
+    "href",
+    "https://github.com/trifonovtema/ratspeak-site/releases/download/v0.0.0-fixture/Tema-Ratspeak-1.1.1.apk",
   );
   await expect(android).toContainText("Install unknown apps");
   const mac = page.getByTestId("download-macos");
   await expect(
     mac.getByRole("link", { name: "Download for Mac" }),
-  ).toHaveAttribute("href", /Tema-Ratspeak-1\.1\.1-macos\.zip$/);
+  ).toHaveAttribute(
+    "href",
+    /\/files\/v0\.0\.0-fixture\/Tema-Ratspeak-1\.1\.1-macos-debug\.zip$/,
+  );
   await expect(mac).toContainText("Open Anyway");
   await expect(mac).toContainText("test build");
   await expect(page.getByTestId("download-ios")).toContainText("TestFlight");
@@ -67,12 +77,21 @@ test("downloads link the GitHub release files and explain each platform", async 
     page
       .getByTestId("download-source")
       .getByRole("link", { name: "Download source" }),
-  ).toHaveAttribute("href", /rnode-urns-804fed3-source\.tar\.gz$/);
-  await expect(
-    page
-      .getByTestId("download-license")
-      .getByRole("link", { name: "Read the license" }),
-  ).toHaveAttribute("href", /Ratspeak-LICENSE\.txt$/);
+  ).toHaveAttribute(
+    "href",
+    /\/files\/v0\.0\.0-fixture\/rnode-urns-804fed3-source\.tar\.gz$/,
+  );
+  const license = page
+    .getByTestId("download-license")
+    .getByRole("link", { name: "Read the license" });
+  await expect(license).toHaveAttribute(
+    "href",
+    /\/files\/v0\.0\.0-fixture\/Ratspeak-LICENSE\.txt$/,
+  );
+  const served = await request.get(
+    "/files/v0.0.0-fixture/Ratspeak-LICENSE.txt",
+  );
+  expect(await served.text()).toContain("Fixture license text");
 });
 
 test("help answers open and close", async ({ page }) => {

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Stages a release: the firmware goes onto the local `firmware` branch, the
-# apps and the firmware source become GitHub Release assets. Nothing leaves
-# this computer: the script prints the `gh release create` and `git push`
-# commands for you to check and run.
+# Stages a release. The site's own server serves it (make deploy-firmware
+# copies it there); GitHub keeps the source of truth: the firmware goes onto
+# the local `firmware` branch, the apps, the firmware source and the
+# license become GitHub Release assets (the site links them as mirrors).
+# Nothing leaves this computer: the script prints the commands to publish.
 #
 #   scripts/release.sh            (or: make release)
 #
@@ -22,10 +23,10 @@
 # Output:
 #   release/out/<tag>/firmware/   bootloader, partitions, boot_app0, firmware, manifest.json
 #   release/out/<tag>/assets/     APK, macOS zip, firmware source, Ratspeak license
+#   release/out/<tag>/latest.json the index the site reads ({"manifest": "<tag>/manifest.json"})
 #   release/out/<tag>/notes.md    release notes
-#   release/out/LATEST            the tag (the dev server serves this release)
-#   firmware branch               commit 1 adds <tag>/, commit 2 points latest.json
-#                                 at commit 1 (raw.githubusercontent.com/<repo>/<sha>/...)
+#   release/out/LATEST            the tag (make dev and make deploy-firmware use it)
+#   firmware branch               one commit: <tag>/ and latest.json
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -42,7 +43,6 @@ BUILD=$FIRMWARE_DIR/.pio_build/$FIRMWARE_ENV
 
 OUT=$ROOT/release/out/$TAG
 DOWNLOAD_BASE=https://github.com/$GITHUB_REPO/releases/download/$TAG
-RAW_BASE=https://raw.githubusercontent.com/$GITHUB_REPO
 
 die() { echo "release: $*" >&2; exit 1; }
 note() { echo "release: $*"; }
@@ -166,9 +166,9 @@ else
 fi
 
 # --- Manifest -----------------------------------------------------------
-# Firmware files are named relative to the manifest, so once latest.json
-# pins the manifest to a commit, they are pinned too. Everything else is a
-# GitHub Release asset (link only: release downloads have no CORS).
+# Firmware files are named relative to the manifest (/firmware/<tag>/ on the
+# site). Downloads are served from /files/<tag>/ on the site, with the
+# GitHub Release asset as a mirror (release downloads are slow in Russia).
 python3 - "$OUT" "$TAG" "$DOWNLOAD_BASE" "$FIRMWARE_ENV" "$FW_VERSION" "$FIRMWARE_COMMIT" \
   "$APP_HASH" "$SOURCE" "$APP_VERSION" "$APK_NAME" "$APK_VARIANT" "$MAC_NAME" "$MAC_VARIANT" \
   "$LICENSE_NAME" <<'PY'
@@ -182,7 +182,8 @@ def info(path, url, **extra):
             "sha256": hashlib.sha256(data).hexdigest(), **extra}
 
 def asset(name, **extra):
-    return info(os.path.join(out, "assets", name), f"{base}/{name}", **extra)
+    return info(os.path.join(out, "assets", name), f"/files/{tag}/{name}",
+                mirror=f"{base}/{name}", **extra)
 
 layout = [("bootloader", "bootloader.bin", "0x0"), ("partitions", "partitions.bin", "0x8000"),
           ("boot_app0", "boot_app0.bin", "0xe000"), ("app", "firmware.bin", "0x10000")]
@@ -217,6 +218,14 @@ PY
   [[ -n $LICENSE_NAME ]] && echo "- Ratspeak is distributed under the Reticulum License: see \`$LICENSE_NAME\`."
   true
 } >"$OUT/notes.md"
+# The index the site reads; the manifest path is relative to it.
+python3 - "$OUT/latest.json" "$TAG" <<'PY'
+import json, sys
+path, tag = sys.argv[1:]
+with open(path, "w") as f:
+    json.dump({"schema": 1, "version": tag, "manifest": f"{tag}/manifest.json"}, f, indent=2)
+    f.write("\n")
+PY
 echo "$TAG" >"$ROOT/release/out/LATEST"
 note "staged in ${OUT#"$ROOT"/}"
 
@@ -234,13 +243,15 @@ if [[ ! -d $WORKTREE ]]; then
     cat >"$WORKTREE/README.md" <<'EOF'
 # firmware
 
-Firmware for the Ratspeak LoRa site's web flasher, served through
-raw.githubusercontent.com (which, unlike release downloads, allows CORS).
+Every firmware release of the Ratspeak LoRa site's web flasher: the
+record the site's server copy is made from.
 
 - `<tag>/` one release: bootloader.bin, partitions.bin, boot_app0.bin,
-  firmware.bin and manifest.json (sizes, SHA-256, flash offsets).
-- `latest.json` the newest release; its manifest URL is pinned to the
-  commit that added `<tag>/`, so the raw cache never serves a mix.
+  firmware.bin and manifest.json (sizes, SHA-256, flash offsets; the
+  downloads it names live on the site under /files/<tag>/ and as GitHub
+  Release assets).
+- `latest.json` the newest release, as the site serves it at
+  /firmware/latest.json.
 
 Written by `scripts/release.sh` on main. Never merge this branch.
 EOF
@@ -254,20 +265,10 @@ fi
 
 mkdir "$WORKTREE/$TAG"
 cp "$OUT/firmware/"* "$WORKTREE/$TAG/"
-git_wt add "$TAG"
-git_wt commit --quiet -m "firmware: add $TAG (rnode-urns $SHORT, firmware $FW_VERSION)"
-FILES_COMMIT=$(git_wt rev-parse HEAD)
-
-python3 - "$WORKTREE/latest.json" "$TAG" "$RAW_BASE/$FILES_COMMIT/$TAG/manifest.json" <<'PY'
-import json, sys
-path, tag, url = sys.argv[1:]
-with open(path, "w") as f:
-    json.dump({"schema": 1, "version": tag, "manifest": url}, f, indent=2)
-    f.write("\n")
-PY
-git_wt add latest.json
-git_wt commit --quiet -m "firmware: offer $TAG as the latest release"
-note "firmware branch: $(git_wt log --oneline -2 | tr '\n' ';' | sed 's/;$//')"
+cp "$OUT/latest.json" "$WORKTREE/latest.json"
+git_wt add "$TAG" latest.json
+git_wt commit --quiet -m "firmware: add $TAG (rnode-urns $SHORT, firmware $FW_VERSION) as the latest release"
+note "firmware branch: $(git_wt log --oneline -1)"
 
 # --- What to run --------------------------------------------------------
 assets=()
@@ -280,9 +281,12 @@ if [[ ${#missing[@]} -gt 0 ]]; then
   printf '  - %s\n' "${missing[@]}"
   echo
 fi
-echo "Nothing was uploaded. Check the files, then from $ROOT run, in this order"
-echo "(assets first, so latest.json never points at a missing download):"
+echo "Nothing was uploaded. Check the files, then from $ROOT:"
 echo
+echo "  # 1. the site's own copy (what the flasher and the download buttons use)"
+echo "  make deploy-firmware"
+echo
+echo "  # 2. GitHub, the source of truth and the download mirror"
 printf '  gh release create %q --repo %q --title %q --notes-file %q' \
   "$TAG" "$GITHUB_REPO" "Ratspeak LoRa $TAG" "release/out/$TAG/notes.md"
 printf ' \\\n      %q' "${assets[@]}"

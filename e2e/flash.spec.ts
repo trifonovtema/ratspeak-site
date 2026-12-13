@@ -129,7 +129,7 @@ test("a damaged firmware file is refused before anything is written", async ({
   page,
 }) => {
   await useBoard(page);
-  await page.route("**/releases/fixture/v0.0.0-fixture/firmware.bin", (route) =>
+  await page.route("**/firmware/v0.0.0-fixture/firmware.bin", (route) =>
     route.fulfill({ body: Buffer.alloc(4128, 0x42) }),
   );
   await startFlash(page, "update");

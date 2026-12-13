@@ -19,7 +19,7 @@ export const en = {
     unofficial:
       "An unofficial build based on Reticulum, Ratspeak and URNS. It is not made or endorsed by those projects.",
     licenses:
-      "The firmware is GPLv3 (source on the Downloads page); Ratspeak is under the Reticulum License.",
+      "The firmware is GPLv3 (source on the Downloads page); Ratspeak is under the Reticulum License. This site's code is MIT-licensed.",
   },
   common: {
     loading: "Loading…",
@@ -33,6 +33,7 @@ export const en = {
       "Nothing has been published yet. Come back once the first release is out.",
     releaseError: "Could not load the release information: {{message}}",
     debugBuild: "test build",
+    mirror: "Mirror: GitHub",
   },
   home: {
     title: "Messages over LoRa radio, no internet needed",
@@ -222,7 +223,7 @@ export const en = {
     title: "Downloads",
     lead: "The Ratspeak app for each device, and the firmware's source code.",
     githubNote:
-      "Files are downloaded from this project's GitHub releases. Compare the SHA-256 if you want to be sure a file is intact.",
+      "Files download from this site. Each also has a mirror in the project's GitHub releases. Compare the SHA-256 if you want to be sure a file is intact.",
     android: {
       title: "Android",
       button: "Download APK",
@@ -307,7 +308,7 @@ export const en = {
       },
       privacy: {
         q: "Does this site send anything from my computer?",
-        a: "No. The firmware files are downloaded from GitHub and checked against their SHA-256; flashing happens between your browser and the board. The site has no accounts, analytics or server-side code.",
+        a: "No. The firmware files come from this site and are checked against their SHA-256; flashing happens between your browser and the board. The site has no accounts, analytics or server-side code.",
       },
     },
   },
