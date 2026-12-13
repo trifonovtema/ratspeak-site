@@ -402,22 +402,29 @@ the running firmware's hash (`make rs-hash`) and apply the standard radio
 settings, 868.825 MHz / 125 kHz / SF7 / CR 4/7 / 14 dBm, then `CONF_SAVE`
 and reset (`make rs-radio`), refusing to save if the radio does not start.
 
-**The log.** Below step 2 the page keeps one log for the session (it
-outlives leaving the page while a flash runs): the port picked (USB ids),
-what Connect asked and every answer (firmware and our build, or "no fork
-version", board model, hashes, device info without its serial, radio),
-each flash step, esptool-js's output, the board tools and every failure
-with its detail, each line with its local time. esptool's pieces are
-joined into lines ("Connecting..." is ended later) and its "Writing at
-0x... (N %)" lines become one updating line per image; the last 400 lines
-are kept. The log opens while a flash runs and on a failure, folds after
-a flash that went well, and scrolls with new lines unless the user
-scrolled up. Copy puts it on the clipboard; Download saves
-`ratspeak-flash-log-YYYYMMDD-HHMMSS.txt` with a header (time and time
-zone, site, release, firmware, the browser's user agent). The lines and
-the file are in English, like esptool's output, whatever the page's
-language. The model is `src/shared/lib/boardLog` (features write to it
-without knowing about each other), the panel `src/features/BoardLog`.
+**The log.** Below step 2 the page shows one log for the whole browser
+session: its store lives at the app level, so it survives any navigation
+inside the site (leaving the page during a flash asks first, see
+LeaveGuard). It holds the port picked (USB ids), what Connect asked and
+every answer (firmware and our build, or "no fork version", board model,
+hashes, device info without its serial, radio), each flash step,
+esptool-js's output, the board tools and every failure with its detail,
+each line with its local time. esptool's pieces are joined into lines
+("Connecting..." is ended later) and its "Writing at 0x... (N %)" lines
+become one updating line per image; the last 400 lines are kept.
+esptool-js prints the board's factory MAC address; the log keeps only its
+maker part (`MAC: 48:ca:43:xx:xx:xx`), on screen and in Copy and Download.
+The log opens while a flash runs and on a failure, folds after a flash
+that went well, and scrolls with new lines unless the user scrolled up.
+Copy puts it on the clipboard; Download saves
+`ratspeak-flash-log-YYYYMMDD-HHMMSS.txt` with a header: the time with its
+UTC offset, the site's address, the release and firmware, and the
+browser's user agent (nothing else about the user; no board serial, no
+full MAC). The failure alert keeps its error code, so clearing the log
+does not lose what went wrong. The lines and the file are in English, like
+esptool's output, whatever the page's language. The model is
+`src/shared/lib/boardLog` (features write to it without knowing about each
+other), the panel `src/features/BoardLog`.
 
 **Device info without a signature.** `rnodeconf -r` signs the device-info
 block with a private key on the flashing computer. A public web page cannot
@@ -457,7 +464,8 @@ display shows the signed-device logo.
 9. **Log**: after these, the log should hold esptool's real output (one
    "Writing at" line per image, the chip, the MD5 checks), each probe's
    answers and the failures once each; Download and Copy should give the
-   same lines.
+   same lines, and the .txt should have no full MAC (`MAC: xx:xx:xx` after
+   the maker part).
 
 ## Licenses
 
