@@ -9,9 +9,12 @@
     path: "/etc/letsencrypt/live/{{ ratspeak_site_domain }}/fullchain.pem"
   register: ratspeak_site_cert
 
+# Recorded before any change: a link this run repoints goes back to the
+# target it had (lnk_target, as written, relative or not).
 - name: Look at the enabled site before changing it
   ansible.builtin.stat:
     path: "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
+    follow: false
   register: ratspeak_site_enabled_before
 
 - name: Write and check the nginx site
@@ -83,7 +86,7 @@
 
     - name: Point the link back where it was
       ansible.builtin.file:
-        src: "{{ ratspeak_site_enabled_before.stat.lnk_source }}"
+        src: "{{ ratspeak_site_enabled_before.stat.lnk_target }}"
         dest: "/etc/nginx/sites-enabled/{{ ratspeak_site_nginx_name }}"
         state: link
         force: true
@@ -100,7 +103,7 @@
           another site: see the output of "Test the nginx configuration").
           {%- else -%}
           "{{ ansible_failed_task.name }}" failed:
-          {{ ansible_failed_result.msg | default('see its output above') }}.
+          {{ ansible_failed_result.msg | default('see its output above') | trim | regex_replace('[.]+$', '') }}.
           {%- endif %}
           {% if ratspeak_site_conf_restored is not skipped -%}
           The previous site file was put back.
