@@ -13,7 +13,7 @@ ANSIBLE_DIR := infra/ansible
 ANSIBLE_ARGS ?=
 VAULT_FILE  := $(ANSIBLE_DIR)/inventories/prod/group_vars/prod/vault.yml
 # The vault password is asked only when vault.yml is encrypted.
-VAULT_ARGS  ?= $(if $(shell grep -s -l '^\$$ANSIBLE_VAULT' $(VAULT_FILE)),--ask-vault-pass,)
+VAULT_ARGS  ?= $(if $(shell grep -s -l '^[[:space:]]*\$$ANSIBLE_VAULT' $(VAULT_FILE)),--ask-vault-pass,)
 ANSIBLE := cd $(ANSIBLE_DIR) && ANSIBLE_CONFIG=ansible.cfg ansible-playbook \
 	$(VAULT_ARGS) playbooks/site.yml $(ANSIBLE_ARGS)
 

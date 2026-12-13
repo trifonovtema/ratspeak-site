@@ -255,7 +255,7 @@ it did, and does not reload nginx.
    ```bash
    cd infra/ansible/inventories/prod/group_vars/prod
    cp vault.example.yml vault.yml     # host (IP or ssh alias), deploy user, e-mail
-   ansible-vault encrypt vault.yml
+   ansible-vault encrypt vault.yml    # optional
    ```
 
 3. **Certificate**: `make deploy-cert` writes the HTTP site (ACME location),
