@@ -159,6 +159,10 @@ export const runFlash = async ({
       }
       log("device info written");
       deviceInfo = "written";
+      // The firmware hashes its own image only when it boots with device
+      // info (rnodeconf restarts here too), so the check below needs a boot.
+      log("restarting so the board checks its new device info");
+      await session.restart();
     }
 
     enter("firmwareHash");

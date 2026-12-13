@@ -5,7 +5,7 @@
       - ratspeak_site_mode in ["static", "container"]
       - ratspeak_site_domain | length > 0
       - ratspeak_site_nginx_name | length > 0
-      - '"CHANGE_ME" not in ratspeak_site_ssl_email'
+      - '"CHANGE_ME" not in (ratspeak_site_ssl_email | default("", true))'
       - ratspeak_site_container_port | int > 0
     fail_msg: >-
       ratspeak_site_mode must be static or container, the domain and nginx
