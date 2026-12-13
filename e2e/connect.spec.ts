@@ -299,4 +299,11 @@ test("the Russian page speaks of steps and the board", async ({ page }) => {
     "868,825 МГц, 125 кГц, SF7, CR 4/7, 14 дБм",
   );
   await expect(page.getByText("868,825 МГц", { exact: true })).toBeVisible();
+  // "Раньше", not "старше": an older build of ours, not a newer one.
+  await expect(page.getByTestId("board-firmware")).toContainText(
+    "сборка раньше этого выпуска (1.86-tema.2)",
+  );
+  await expect(recommendation(page)).toContainText(
+    "более ранняя, чем этот выпуск (1.86-tema.2)",
+  );
 });
