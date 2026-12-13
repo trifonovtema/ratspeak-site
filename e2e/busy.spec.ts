@@ -21,7 +21,7 @@ test("asks before leaving the page during a flash, and stays if told to", async 
 
   await nav(page).getByRole("link", { name: "Downloads" }).click();
   const guard = page.getByTestId("leave-guard");
-  await expect(guard).toContainText("half-written");
+  await expect(guard).toContainText("working with the board");
   await guard.getByRole("button", { name: "Stay on this page" }).click();
   await expect(guard).toBeHidden();
   await expect(page).toHaveURL(/\/flash$/);

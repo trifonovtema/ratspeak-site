@@ -3,8 +3,8 @@ export const en = {
     name: "Ratspeak LoRa",
     skipToContent: "Skip to content",
     leave: {
-      title: "Leave while the board is being written?",
-      text: "The site is working with the board. Leaving this page now can leave it half-written (it can always be flashed again, but it will not work until then). Stay until it finishes.",
+      title: "Leave while the site is working with the board?",
+      text: "The site is working with the board: connecting to it, flashing it or changing its settings. Leaving now stops that halfway; in the middle of a flash the board will not work until it is flashed again. Stay until it finishes.",
       stay: "Stay on this page",
       leave: "Leave anyway",
     },
