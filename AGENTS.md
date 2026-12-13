@@ -55,8 +55,11 @@ make deploy-check            # dry run of the deploy (needs the vault)
    deploy change.
 6. CI (`.github/workflows/ci.yml`) runs `make check`'s steps and
    `make deploy-syntax` on every push and pull request. Keep it read-only
-   (`permissions: contents: read`), with actions pinned to exact versions;
-   it must never deploy, release or reach a server.
+   (`permissions: contents: read`), with actions pinned to commit ids and
+   the tag in a comment (`uses: owner/action@<sha> # vX.Y.Z`; look the id
+   up with `gh api repos/<owner>/<action>/git/ref/tags/<tag>`, and for an
+   annotated tag `git/tags/<sha>`); it must never deploy, release or reach
+   a server.
 
 ## Code rules
 
@@ -84,7 +87,7 @@ make deploy-check            # dry run of the deploy (needs the vault)
 
 - Message: `area: present-tense sentence about what users get` (`flash:`,
   `release:`, `site:`, `i18n:`, `e2e:`, `deploy:`, `docker:`, `docs:`,
-  `dev:`), a body that explains why, one topic per commit, plus the
+  `dev:`, `ci:`), a body that explains why, one topic per commit, plus the
   co-author line your harness requires.
 - Do not push, create GitHub repos or releases, or deploy unless the user
   asks. `make release` prints the `make deploy-firmware`,

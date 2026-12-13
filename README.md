@@ -83,8 +83,9 @@ make check            # all of the above plus the build
 pull request with read-only permissions: `pnpm install --frozen-lockfile`
 (pnpm store cached), lint, unit tests, the Playwright e2e suite in
 Chromium (cached in `.playwright`), the build, and `make deploy-syntax`
-with ansible-core. Actions are pinned to exact versions. It deploys and
-releases nothing.
+with ansible-core. Actions are pinned to commit ids, with the version in
+a comment; a failed run keeps the Playwright HTML report and traces as an
+artifact for a week. It deploys and releases nothing.
 
 ## Build
 
