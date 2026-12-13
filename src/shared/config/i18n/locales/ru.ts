@@ -36,6 +36,11 @@ export const ru: Translation<typeof en> = {
   },
   common: {
     loading: "Загрузка…",
+    units: {
+      mhz: "{{value}} МГц",
+      khz: "{{value}} кГц",
+      dbm: "{{value}} дБм",
+    },
     boardBusy:
       "Плата занята другой задачей на этом сайте. Дождитесь, пока она закончится.",
     version: "Версия {{version}}",
@@ -262,7 +267,7 @@ export const ru: Translation<typeof en> = {
     radio: "Радио",
     radioNotSet: "не настроено",
     radioValues:
-      "{{frequency}} МГц, {{bandwidth}} кГц, SF{{sf}}, CR 4/{{cr}}, {{power}} дБм",
+      "{{frequency}} МГц, {{bandwidth}} кГц, SF{{sf}}, CR {{cr}}, {{power}} дБм",
     radioStandard: "стандарт сети",
     noAnswer: {
       title: "Плата не отвечает",

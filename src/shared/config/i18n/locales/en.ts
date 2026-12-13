@@ -29,6 +29,11 @@ export const en = {
   },
   common: {
     loading: "Loading…",
+    units: {
+      mhz: "{{value}} MHz",
+      khz: "{{value}} kHz",
+      dbm: "{{value}} dBm",
+    },
     boardBusy:
       "The board is busy with another task on this site. Wait until it finishes.",
     version: "Version {{version}}",
@@ -255,7 +260,7 @@ export const en = {
     radio: "Radio",
     radioNotSet: "not set",
     radioValues:
-      "{{frequency}} MHz, {{bandwidth}} kHz, SF{{sf}}, CR 4/{{cr}}, {{power}} dBm",
+      "{{frequency}} MHz, {{bandwidth}} kHz, SF{{sf}}, CR {{cr}}, {{power}} dBm",
     radioStandard: "network standard",
     noAnswer: {
       title: "The board does not answer",

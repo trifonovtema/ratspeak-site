@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { STANDARD_RADIO, type BoardErrorCode } from "@/entities/RnodeBoard";
+import { formatRadio } from "@/shared/lib/format.ts";
 import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";
 import { Button } from "@/shared/ui/button.tsx";
 import {
@@ -68,19 +69,26 @@ const ToolResult = ({
 };
 
 export const BoardToolsPanel = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { state, blocked, connected, run } = useBoardTool();
+  const radio = formatRadio(STANDARD_RADIO, i18n.language);
   const busy = state.status === "busy";
   const disabled = busy || blocked || !connected;
   const radioRows = [
-    [t("tools.settings.frequency"), `${STANDARD_RADIO.frequencyHz / 1e6} MHz`],
-    [t("tools.settings.bandwidth"), `${STANDARD_RADIO.bandwidthHz / 1e3} kHz`],
     [
-      t("tools.settings.spreadingFactor"),
-      String(STANDARD_RADIO.spreadingFactor),
+      t("tools.settings.frequency"),
+      t("common.units.mhz", { value: radio.frequency }),
     ],
-    [t("tools.settings.codingRate"), `4/${STANDARD_RADIO.codingRate}`],
-    [t("tools.settings.txPower"), `${STANDARD_RADIO.txPowerDbm} dBm`],
+    [
+      t("tools.settings.bandwidth"),
+      t("common.units.khz", { value: radio.bandwidth }),
+    ],
+    [t("tools.settings.spreadingFactor"), radio.sf],
+    [t("tools.settings.codingRate"), radio.cr],
+    [
+      t("tools.settings.txPower"),
+      t("common.units.dbm", { value: radio.power }),
+    ],
   ];
 
   return (

@@ -188,7 +188,15 @@ test("a cable pulled while connecting is told plainly, with no script error", as
 });
 
 test("the Russian page speaks of steps and the board", async ({ page }) => {
-  await useBoard(page);
+  await useBoard(page, {
+    radio: {
+      frequency: 868_825_000,
+      bandwidth: 125_000,
+      txPower: 14,
+      spreadingFactor: 7,
+      codingRate: 7,
+    },
+  });
   await page.addInitScript(() =>
     localStorage.setItem("ratspeak-site.language", "ru"),
   );
@@ -199,4 +207,9 @@ test("the Russian page speaks of steps and the board", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Прошить", exact: true }),
   ).toBeEnabled();
+  // Numbers in Russian: a decimal comma, here and in the tools.
+  await expect(page.getByTestId("board-radio")).toContainText(
+    "868,825 МГц, 125 кГц, SF7, CR 4/7, 14 дБм",
+  );
+  await expect(page.getByText("868,825 МГц", { exact: true })).toBeVisible();
 });

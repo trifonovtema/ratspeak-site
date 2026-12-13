@@ -22,3 +22,30 @@ export const formatDate = (iso: string, locale: string): string =>
 /** 0x10000 */
 export const formatOffset = (offset: number): string =>
   `0x${offset.toString(16)}`;
+
+/** The radio numbers as the RNode protocol has them. */
+export interface RadioNumbers {
+  frequencyHz: number;
+  bandwidthHz: number;
+  spreadingFactor: number;
+  codingRate: number;
+  txPowerDbm: number;
+}
+
+/**
+ * Radio settings as numbers in the page's language, units left to the
+ * texts: "868.825" MHz / "868,825" МГц, "125" kHz, "7", "4/7", "14" dBm.
+ */
+export const formatRadio = (radio: RadioNumbers, locale: string) => {
+  const number = (value: number, digits: number) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(
+      value,
+    );
+  return {
+    frequency: number(radio.frequencyHz / 1e6, 6),
+    bandwidth: number(radio.bandwidthHz / 1e3, 3),
+    sf: number(radio.spreadingFactor, 0),
+    cr: `4/${number(radio.codingRate, 0)}`,
+    power: number(radio.txPowerDbm, 0),
+  };
+};
