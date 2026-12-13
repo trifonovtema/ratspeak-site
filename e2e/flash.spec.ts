@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { boardState, startFlash, useBoard } from "./support.ts";
+import {
+  boardState,
+  connectBoard,
+  flashButton,
+  startFlash,
+  useBoard,
+} from "./support.ts";
 
 const steps = (page: import("@playwright/test").Page) =>
   page.getByTestId("flash-steps");
@@ -32,14 +38,18 @@ test("fresh install asks first, erases, and gives the board device info", async 
 }) => {
   await useBoard(page, { provisioned: false });
   await page.goto("/flash");
-  await page.getByRole("radio", { name: /fresh install/i }).check();
-  await page.getByRole("button", { name: "Connect and flash" }).click();
+  await connectBoard(page);
+  // No device info: fresh install is recommended and already chosen.
+  await expect(
+    page.getByRole("radio", { name: /fresh install/i }),
+  ).toBeChecked();
+  await flashButton(page).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("cannot be undone");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByTestId("flash-steps")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Connect and flash" }).click();
+  await flashButton(page).click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Erase and install" })
@@ -76,12 +86,18 @@ test("asks to pick the port again when the board comes back as a new port", asyn
 
 test("closing the port picker changes nothing", async ({ page }) => {
   await useBoard(page, { cancelPortPicker: true });
-  await startFlash(page, "update");
-  await expect(page.getByTestId("flash-steps")).toHaveCount(0);
-  await expect(page.getByTestId("flash-failed")).toHaveCount(0);
+  await page.goto("/flash");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByTestId("connect-step")).toHaveAttribute(
+    "data-status",
+    "idle",
+  );
+  await expect(page.getByTestId("board-card")).toHaveCount(0);
+  await expect(page.getByTestId("connect-failed")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Connect and flash" }),
+    page.getByRole("button", { name: "Connect", exact: true }),
   ).toBeEnabled();
+  await expect(flashButton(page)).toBeDisabled();
 });
 
 const failures = [
@@ -90,6 +106,8 @@ const failures = [
     scenario: { disconnectWhileWritingAt: 0.5 },
     code: "disconnected",
     text: "disconnected while working",
+    // The board is gone: connect it again before flashing again.
+    reconnect: true,
   },
   {
     name: "a board with another chip",
@@ -111,7 +129,8 @@ const failures = [
   },
 ] as const;
 
-for (const { name, scenario, code, text } of failures) {
+for (const failure of failures) {
+  const { name, scenario, code, text } = failure;
   test(`explains ${name}`, async ({ page }) => {
     await useBoard(page, scenario);
     await startFlash(page, "update");
@@ -119,9 +138,22 @@ for (const { name, scenario, code, text } of failures) {
     await expect(failed).toBeVisible({ timeout: 15_000 });
     await expect(failed).toHaveAttribute("data-code", code);
     await expect(failed).toContainText(text);
-    await expect(
-      page.getByRole("button", { name: "Flash again" }),
-    ).toBeEnabled();
+    if ("reconnect" in failure) {
+      await expect(page.getByTestId("connect-step")).toHaveAttribute(
+        "data-status",
+        "idle",
+      );
+      await expect(
+        page.getByRole("button", { name: "Flash again" }),
+      ).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Connect", exact: true }),
+      ).toBeEnabled();
+    } else {
+      await expect(
+        page.getByRole("button", { name: "Flash again" }),
+      ).toBeEnabled();
+    }
   });
 }
 
@@ -148,6 +180,8 @@ test("board tools store the hash and apply the radio settings", async ({
 }) => {
   await useBoard(page, { firmwareHashStored: false });
   await page.goto("/flash");
+  await connectBoard(page);
+  await expect(page.getByTestId("board-check")).toContainText("missing");
   await page.getByRole("button", { name: "Apply standard settings" }).click();
   await expect(page.getByText("The radio did not start")).toBeVisible();
   await page.getByRole("button", { name: "Store firmware hash" }).click();
@@ -158,4 +192,10 @@ test("board tools store the hash and apply the radio settings", async ({
     frequency: 868825000,
     bandwidth: 125000,
   });
+  // The tools used the connected board: the port was picked once.
+  expect((await boardState(page)).pickers).toBe(1);
+  await expect(page.getByTestId("board-check")).toContainText("in place");
+  await expect(page.getByTestId("board-radio")).toContainText(
+    "network standard",
+  );
 });

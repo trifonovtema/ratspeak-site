@@ -23,9 +23,8 @@ const ERROR_KEYS = {
   "board-silent": "flash.errors.boardSilent",
   "firmware-mismatch": "flash.errors.firmwareMismatch",
   "hash-not-kept": "flash.errors.hashNotKept",
-  portPicker: "flash.errors.portPicker",
   unknown: "flash.errors.unknown",
-} as const satisfies Record<BoardErrorCode | "portPicker" | "unknown", string>;
+} as const satisfies Record<BoardErrorCode | "unknown", string>;
 
 const ToolResult = ({
   state,
@@ -70,9 +69,9 @@ const ToolResult = ({
 
 export const BoardToolsPanel = () => {
   const { t } = useTranslation();
-  const { state, blocked, run } = useBoardTool();
+  const { state, blocked, connected, run } = useBoardTool();
   const busy = state.status === "busy";
-  const disabled = busy || blocked;
+  const disabled = busy || blocked || !connected;
   const radioRows = [
     [t("tools.settings.frequency"), `${STANDARD_RADIO.frequencyHz / 1e6} MHz`],
     [t("tools.settings.bandwidth"), `${STANDARD_RADIO.bandwidthHz / 1e3} kHz`],
@@ -94,6 +93,14 @@ export const BoardToolsPanel = () => {
           {t("tools.title")}
         </h2>
         <p className="text-sm text-muted-foreground">{t("tools.lead")}</p>
+        {!connected && !busy && !blocked && (
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="tools-connect-first"
+          >
+            {t("tools.connectFirst")}
+          </p>
+        )}
         {blocked && (
           <p
             className="text-sm text-muted-foreground"

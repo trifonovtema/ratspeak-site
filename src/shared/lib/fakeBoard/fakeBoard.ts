@@ -50,6 +50,14 @@ export interface FakeBoardScenario {
    * half the boot time. Longer than the site waits: it asks for the port.
    */
   usbReturnMs?: number;
+  /** No firmware (a new or erased board): it never answers until flashed. */
+  blank?: boolean;
+  /** The version the running firmware reports (default "1.85"). */
+  firmwareVersion?: string;
+  /** BOARD_MODEL the firmware reports (default 0x3F, Heltec V4). */
+  boardModel?: number;
+  /** The radio settings in use at the start. */
+  radio?: FakeRadio;
 }
 
 const CMD = {
@@ -60,6 +68,9 @@ const CMD = {
   CR: 0x05,
   RADIO_STATE: 0x06,
   DETECT: 0x08,
+  BOARD: 0x47,
+  PLATFORM: 0x48,
+  FW_VERSION: 0x50,
   ROM_READ: 0x51,
   ROM_WRITE: 0x52,
   CONF_SAVE: 0x53,
@@ -77,6 +88,17 @@ const ERROR_EEPROM_LOCKED = 0x03;
 export const FAKE_OLD_FIRMWARE_HASH = new Uint8Array(32).fill(0x11);
 const FAKE_VID = 0x303a;
 const FAKE_PID = 0x1001;
+
+const uint32 = (value: number) => {
+  const bytes = new Uint8Array(4);
+  new DataView(bytes.buffer).setUint32(0, value);
+  return [...bytes];
+};
+
+const readUint32 = (payload: Uint8Array) =>
+  payload.length >= 4
+    ? new DataView(payload.buffer, payload.byteOffset).getUint32(0)
+    : 0;
 
 const lostError = () =>
   new DOMException("The device has been lost.", "NetworkError");
@@ -179,12 +201,19 @@ export class FakeBoard {
   eeprom = new Uint8Array(EEPROM_RESERVED).fill(0xff);
   runningHash = FAKE_OLD_FIRMWARE_HASH;
   targetHash = new Uint8Array(32);
-  radio: FakeRadio = {};
+  radio: FakeRadio;
+  /** Runs RNode firmware (false: blank, answers nothing over USB). */
+  hasFirmware: boolean;
+  firmwareVersion: string;
+  /** What the fake esptool writes: the version of the release. */
+  readonly flashedVersion = "1.86";
   savedRadio: FakeRadio | null = null;
   /** How many times erase-flash ran. */
   erasedCount = 0;
   private shortRomReadsLeft: number;
   bootCount = 0;
+  /** How many times the site opened the port picker. */
+  pickerCount = 0;
   /** Every KISS frame the host sent, for assertions. */
   readonly received: KissFrame[] = [];
   private booted = true;
@@ -200,6 +229,9 @@ export class FakeBoard {
       ...scenario,
     };
     this.shortRomReadsLeft = this.scenario.shortRomReads ?? 0;
+    this.radio = { ...this.scenario.radio };
+    this.hasFirmware = !this.scenario.blank;
+    this.firmwareVersion = this.scenario.firmwareVersion ?? "1.85";
     if (this.scenario.provisioned) this.provision();
     if (this.scenario.damagedDeviceInfo) {
       this.eeprom[ADDR_INFO_LOCK] = INFO_LOCK_BYTE;
@@ -283,7 +315,12 @@ export class FakeBoard {
     for (const frame of this.decoder.feed(chunk)) {
       this.received.push(frame);
       // A Bluetooth host owns the board: USB input is ignored (README).
-      if (!this.booted || this.scenario.bluetoothHostConnected) continue;
+      if (
+        !this.booted ||
+        !this.hasFirmware ||
+        this.scenario.bluetoothHostConnected
+      )
+        continue;
       this.handle(frame);
     }
   }
@@ -327,26 +364,42 @@ export class FakeBoard {
           else this.eeprom[payload[0]] = payload[1];
         }
         break;
-      case CMD.FREQUENCY:
-        this.radio.frequency = new DataView(
-          payload.buffer,
-          payload.byteOffset,
-        ).getUint32(0);
+      case CMD.FW_VERSION: {
+        const [major, minor] = this.firmwareVersion.split(".").map(Number);
+        this.reply(CMD.FW_VERSION, [major, minor, ...uint32(1234)]);
         break;
-      case CMD.BANDWIDTH:
-        this.radio.bandwidth = new DataView(
-          payload.buffer,
-          payload.byteOffset,
-        ).getUint32(0);
+      }
+      case CMD.BOARD:
+        this.reply(CMD.BOARD, [this.scenario.boardModel ?? 0x3f]);
         break;
+      case CMD.PLATFORM:
+        this.reply(CMD.PLATFORM, [0x80]);
+        break;
+      // Like the firmware: a zero value (0xFF for one byte) asks, anything
+      // else sets; both answer with the value in use.
+      case CMD.FREQUENCY: {
+        const value = readUint32(payload);
+        if (value !== 0) this.radio.frequency = value;
+        this.reply(CMD.FREQUENCY, uint32(this.radio.frequency ?? 0));
+        break;
+      }
+      case CMD.BANDWIDTH: {
+        const value = readUint32(payload);
+        if (value !== 0) this.radio.bandwidth = value;
+        this.reply(CMD.BANDWIDTH, uint32(this.radio.bandwidth ?? 0));
+        break;
+      }
       case CMD.TXPOWER:
-        this.radio.txPower = first;
+        if (first !== 0xff) this.radio.txPower = first;
+        this.reply(CMD.TXPOWER, [this.radio.txPower ?? 0]);
         break;
       case CMD.SF:
-        this.radio.spreadingFactor = first;
+        if (first !== 0xff) this.radio.spreadingFactor = first;
+        this.reply(CMD.SF, [this.radio.spreadingFactor ?? 0]);
         break;
       case CMD.CR:
-        this.radio.codingRate = first;
+        if (first !== 0xff) this.radio.codingRate = first;
+        this.reply(CMD.CR, [this.radio.codingRate ?? 0]);
         break;
       case CMD.RADIO_STATE: {
         const on = first === 0x01 && this.hwReady && !this.scenario.radioFails;
@@ -366,20 +419,24 @@ export class FakeBoard {
 }
 
 export const createFakeSerialApi = (board: FakeBoard): SerialApi => ({
-  requestPort: () =>
-    board.scenario.portPickerError
-      ? Promise.reject(
-          new DOMException(
-            "The port picker was refused.",
-            board.scenario.portPickerError,
-          ),
-        )
-      : board.scenario.cancelPortPicker
-        ? Promise.reject(
-            new DOMException("No port selected by the user.", "NotFoundError"),
-          )
-        : // Picking the board after it went missing finds it again, as if
-          // it had just been plugged back in.
-          Promise.resolve(board.plugBackIn()),
+  requestPort: () => {
+    board.pickerCount += 1;
+    if (board.scenario.portPickerError) {
+      return Promise.reject(
+        new DOMException(
+          "The port picker was refused.",
+          board.scenario.portPickerError,
+        ),
+      );
+    }
+    if (board.scenario.cancelPortPicker) {
+      return Promise.reject(
+        new DOMException("No port selected by the user.", "NotFoundError"),
+      );
+    }
+    // Picking the board after it went missing finds it again, as if it had
+    // just been plugged back in.
+    return Promise.resolve(board.plugBackIn());
+  },
   getPorts: () => Promise.resolve(board.ports.filter((port) => !port.lost)),
 });

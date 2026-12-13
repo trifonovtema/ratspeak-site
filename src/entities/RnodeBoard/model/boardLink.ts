@@ -8,8 +8,16 @@ import {
   type DeviceInfo,
 } from "./deviceInfo.ts";
 import {
+  CMD_BANDWIDTH,
+  CMD_BOARD,
   CMD_CONF_SAVE,
+  CMD_CR,
   CMD_DETECT,
+  CMD_FREQUENCY,
+  CMD_FW_VERSION,
+  CMD_PLATFORM,
+  CMD_SF,
+  CMD_TXPOWER,
   CMD_ERROR,
   CMD_FW_HASH,
   CMD_HASHES,
@@ -22,6 +30,7 @@ import {
   ERROR_EEPROM_LOCKED,
   HASH_RUNNING,
   HASH_TARGET,
+  QUERY_BYTE,
   RADIO_ON,
   RESET_BYTE,
 } from "./protocol.ts";
@@ -104,6 +113,95 @@ const readHash = async (
     options,
   );
   return reply ? reply.payload.slice(1) : null;
+};
+
+const readBytes = async (
+  link: SerialLink,
+  command: number,
+  payload: number[],
+  minLength: number,
+  options: LinkOptions,
+): Promise<Uint8Array | null> => {
+  const reply = await request(
+    link,
+    command,
+    payload,
+    (frame) => frame.payload.length >= minLength,
+    options,
+  );
+  return reply ? reply.payload : null;
+};
+
+const uint32At = (bytes: Uint8Array, offset = 0) =>
+  new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0);
+
+/**
+ * The firmware version (kiss_indicate_version(): major, minor, then a
+ * 4-byte build number over USB on this fork).
+ */
+export const readFirmwareVersion = async (
+  link: SerialLink,
+  options: LinkOptions = {},
+): Promise<{ version: string; build: number | null } | null> => {
+  const bytes = await readBytes(link, CMD_FW_VERSION, [0x00], 2, options);
+  if (!bytes) return null;
+  return {
+    version: `${bytes[0]}.${bytes[1]}`,
+    build: bytes.length >= 6 ? uint32At(bytes, 2) : null,
+  };
+};
+
+const readOneByte = async (
+  link: SerialLink,
+  command: number,
+  options: LinkOptions,
+): Promise<number | null> => {
+  const bytes = await readBytes(link, command, [0x00], 1, options);
+  return bytes ? bytes[0] : null;
+};
+
+/** BOARD_MODEL (Boards.h). */
+export const readBoardModel = (link: SerialLink, options: LinkOptions = {}) =>
+  readOneByte(link, CMD_BOARD, options);
+
+/** PLATFORM (0x80 for ESP32). */
+export const readPlatform = (link: SerialLink, options: LinkOptions = {}) =>
+  readOneByte(link, CMD_PLATFORM, options);
+
+/**
+ * The radio settings in use, by the firmware's queries (a zero frequency
+ * or bandwidth, 0xFF for the rest): nothing is changed. Null when any
+ * query goes unanswered.
+ */
+export const readRadioSettings = async (
+  link: SerialLink,
+  options: LinkOptions = {},
+): Promise<RadioSettings | null> => {
+  const frequency = await readBytes(
+    link,
+    CMD_FREQUENCY,
+    [0, 0, 0, 0],
+    4,
+    options,
+  );
+  const bandwidth = await readBytes(
+    link,
+    CMD_BANDWIDTH,
+    [0, 0, 0, 0],
+    4,
+    options,
+  );
+  const txPower = await readBytes(link, CMD_TXPOWER, [QUERY_BYTE], 1, options);
+  const sf = await readBytes(link, CMD_SF, [QUERY_BYTE], 1, options);
+  const cr = await readBytes(link, CMD_CR, [QUERY_BYTE], 1, options);
+  if (!frequency || !bandwidth || !txPower || !sf || !cr) return null;
+  return {
+    frequencyHz: uint32At(frequency),
+    bandwidthHz: uint32At(bandwidth),
+    txPowerDbm: new Int8Array(txPower.buffer, txPower.byteOffset, 1)[0],
+    spreadingFactor: sf[0],
+    codingRate: cr[0],
+  };
 };
 
 /** SHA-256 of the firmware the board runs, as it computes it at boot. */

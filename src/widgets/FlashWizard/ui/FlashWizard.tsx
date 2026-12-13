@@ -2,8 +2,10 @@ import { MonitorSmartphoneIcon, UsbIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { BoardToolsPanel } from "@/features/BoardTools";
+import { ConnectStep } from "@/features/ConnectBoard";
 import { FlashPanel } from "@/features/FlashFirmware";
 import { ReleaseStatus, useRelease } from "@/entities/Release";
+import { BoardConnectionProvider } from "@/entities/RnodeBoard";
 import { getFlashSupport } from "@/shared/lib/browser";
 import { useDevices } from "@/shared/lib/device";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";
@@ -41,7 +43,11 @@ const BrowserGate = () => {
   );
 };
 
-/** Everything on the Flash page below its header. */
+/**
+ * Everything on the Flash page below its header: step 1 connects the
+ * board, step 2 flashes it, the board tools work on it too. One board
+ * connection for all three (left when the page is).
+ */
 export const FlashWizard = () => {
   const { t } = useTranslation();
   const devices = useDevices();
@@ -55,59 +61,64 @@ export const FlashWizard = () => {
     release.status === "ready" ? release.manifest.firmware : null;
 
   return (
-    <div className="flex flex-col gap-8">
-      <BrowserGate />
+    <BoardConnectionProvider>
+      <div className="flex flex-col gap-8">
+        <BrowserGate />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UsbIcon aria-hidden className="size-5 text-brand" />
-            {t("flash.before.title")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
-            <li>{t("flash.before.cable")}</li>
-            <li>{t("flash.before.app")}</li>
-            <li>{t("flash.before.programs")}</li>
-            <li>{t("flash.before.picker")}</li>
-          </ul>
-        </CardContent>
-      </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <UsbIcon aria-hidden className="size-5 text-brand" />
+              {t("flash.before.title")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+              <li>{t("flash.before.cable")}</li>
+              <li>{t("flash.before.app")}</li>
+              <li>{t("flash.before.programs")}</li>
+              <li>{t("flash.before.picker")}</li>
+            </ul>
+          </CardContent>
+        </Card>
 
-      <section
-        aria-labelledby="flash-release-title"
-        className="flex flex-col gap-4"
-      >
-        <h2 id="flash-release-title" className="sr-only">
-          {t("flash.release.title")}
-        </h2>
-        <ReleaseStatus state={release} />
-        {release.status === "ready" && !firmware && (
-          <Alert>
-            <AlertDescription>
-              <p>{t("flash.release.noFirmware")}</p>
-            </AlertDescription>
-          </Alert>
+        <section
+          aria-labelledby="flash-release-title"
+          className="flex flex-col gap-4"
+        >
+          <h2 id="flash-release-title" className="sr-only">
+            {t("flash.release.title")}
+          </h2>
+          <ReleaseStatus state={release} />
+          {release.status === "ready" && !firmware && (
+            <Alert>
+              <AlertDescription>
+                <p>{t("flash.release.noFirmware")}</p>
+              </AlertDescription>
+            </Alert>
+          )}
+          {release.status === "ready" && firmware && (
+            <>
+              <p
+                className="text-sm text-muted-foreground"
+                data-testid="firmware-version"
+              >
+                {t("flash.release.details", {
+                  version: firmware.version,
+                  commit: firmware.commit.slice(0, 7),
+                  release: release.manifest.version,
+                })}
+              </p>
+            </>
+          )}
+        </section>
+
+        {supported && (
+          <ConnectStep releaseAppHash={firmware?.appHash ?? null} />
         )}
-        {release.status === "ready" && firmware && (
-          <>
-            <p
-              className="text-sm text-muted-foreground"
-              data-testid="firmware-version"
-            >
-              {t("flash.release.details", {
-                version: firmware.version,
-                commit: firmware.commit.slice(0, 7),
-                release: release.manifest.version,
-              })}
-            </p>
-            {supported && <FlashPanel firmware={firmware} />}
-          </>
-        )}
-      </section>
-
-      {supported && <BoardToolsPanel />}
-    </div>
+        {supported && firmware && <FlashPanel firmware={firmware} />}
+        {supported && <BoardToolsPanel />}
+      </div>
+    </BoardConnectionProvider>
   );
 };

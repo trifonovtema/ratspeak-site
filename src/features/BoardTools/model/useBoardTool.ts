@@ -2,17 +2,17 @@ import { useState } from "react";
 
 import {
   applyRadioSettings,
-  BOARD_PORT_FILTERS,
   BoardError,
   BoardSession,
   readRunningFirmwareHash,
   STANDARD_RADIO,
   storeFirmwareHash,
+  useBoardConnection,
   type BoardErrorCode,
 } from "@/entities/RnodeBoard";
 import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
-import { isPortPickerCancelled } from "@/shared/lib/serial";
+import type { SerialPortLike } from "@/shared/lib/serial";
 
 export type BoardTool = "hash" | "radio";
 
@@ -24,12 +24,12 @@ export type BoardToolState =
   | {
       status: "failed";
       tool: BoardTool;
-      code: BoardErrorCode | "portPicker" | "unknown";
+      code: BoardErrorCode | "unknown";
       detail: string;
     };
 
 /**
- * The fork's `make rs-hash` (store the hash of the firmware the board runs)
+ * On the board connected in step 1: the fork's `make rs-hash` (store the hash of the firmware the board runs)
  * and `make rs-radio` (save the standard radio settings and restart), for a
  * board that already runs the firmware.
  */
@@ -41,38 +41,33 @@ const messageOf = (error: unknown) =>
 
 export const useBoardTool = () => {
   const devices = useDevices();
+  const connection = useBoardConnection();
   const { job, claim } = useBusy();
   const [state, setState] = useState<BoardToolState>({ status: "idle" });
   /** Another job (a flash) holds the board, or a tool started before this page was left still runs. */
   const blocked = job !== null && state.status !== "busy";
 
-  /** Must run from a click: the browser only opens the port picker then. */
+  const connected = connection.state.status === "connected";
+
+  /** On the board connected in step 1. */
   const run = async (tool: BoardTool) => {
-    if (!devices.serial) return;
+    if (!connected) return;
     const release = claim(BOARD_TOOL_JOB);
     if (!release) return;
     try {
-      await runTool(tool);
+      const port = await connection.takePort();
+      if (!port) return;
+      const last = await runTool(tool, port);
+      await connection.giveBack(last);
     } finally {
       release();
     }
   };
 
-  const runTool = async (tool: BoardTool) => {
-    if (!devices.serial) return;
-    let port;
-    try {
-      port = await devices.serial.requestPort({ filters: BOARD_PORT_FILTERS });
-    } catch (error) {
-      if (isPortPickerCancelled(error)) return;
-      setState({
-        status: "failed",
-        tool,
-        code: "portPicker",
-        detail: messageOf(error),
-      });
-      return;
-    }
+  const runTool = async (
+    tool: BoardTool,
+    port: SerialPortLike,
+  ): Promise<SerialPortLike> => {
     setState({ status: "busy", tool });
     const session = new BoardSession({
       serial: devices.serial,
@@ -107,7 +102,8 @@ export const useBoardTool = () => {
     } finally {
       await session.close();
     }
+    return session.currentPort;
   };
 
-  return { state, blocked, run };
+  return { state, blocked, connected, run };
 };

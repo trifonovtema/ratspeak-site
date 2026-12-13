@@ -10,12 +10,19 @@ export const FlashModeChoice = ({
   value,
   onChange,
   disabled,
+  recommended,
 }: {
   value: FlashMode;
   onChange: (mode: FlashMode) => void;
   disabled?: boolean;
+  /** The mode recommended for the connected board, marked with a badge. */
+  recommended: FlashMode | null;
 }) => {
   const { t } = useTranslation();
+  const badge = (mode: FlashMode) =>
+    recommended === mode && (
+      <Badge variant="secondary">{t("flash.mode.recommended")}</Badge>
+    );
   return (
     <fieldset className="flex flex-col gap-3" disabled={disabled}>
       <legend className="mb-3 text-lg font-semibold">
@@ -40,7 +47,7 @@ export const FlashModeChoice = ({
           <span className="flex flex-col gap-1">
             <span className="flex flex-wrap items-center gap-2 font-medium">
               {t("flash.mode.update.title")}
-              <Badge variant="secondary">{t("flash.mode.update.badge")}</Badge>
+              {badge("update")}
             </span>
             <span className="text-sm text-muted-foreground">
               {t("flash.mode.update.text")}
@@ -57,7 +64,10 @@ export const FlashModeChoice = ({
             className="mt-1"
           />
           <span className="flex flex-col gap-1">
-            <span className="font-medium">{t("flash.mode.fresh.title")}</span>
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              {t("flash.mode.fresh.title")}
+              {badge("fresh")}
+            </span>
             <span className="text-sm text-muted-foreground">
               {t("flash.mode.fresh.text")}
             </span>

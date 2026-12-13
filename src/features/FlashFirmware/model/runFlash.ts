@@ -34,7 +34,7 @@ export interface RunFlashOptions {
   devices: Devices;
   firmware: FirmwareRelease;
   plan: FlashPlan;
-  /** The port the user picked; closed. */
+  /** The connected board's port; closed (esptool opens it). */
   port: SerialPortLike;
   emit: (event: FlashEvent) => void;
   /** The board did not come back after a restart: let the user pick it again. */
@@ -49,7 +49,9 @@ export interface RunFlashOptions {
  * for a fresh install), wait for the new firmware to answer, write the
  * device info if the board has none, store the firmware hash and restart;
  * after a fresh install also save the standard radio settings.
- * Never throws: the outcome or the failure arrives as an event.
+ * Never throws: the outcome or the failure arrives as an event. Resolves
+ * with the board's port as it is at the end (a new object if the board
+ * came back as one after a restart).
  */
 export const runFlash = async ({
   devices,
@@ -60,7 +62,7 @@ export const runFlash = async ({
   askForPort,
   download = downloadVerified,
   now = () => new Date(),
-}: RunFlashOptions): Promise<void> => {
+}: RunFlashOptions): Promise<SerialPortLike> => {
   let step: FlashStepId | null = null;
   const enter = (next: FlashStepId) => {
     if (next === step) return;
@@ -154,4 +156,5 @@ export const runFlash = async ({
   } finally {
     await session.close();
   }
+  return session.currentPort;
 };

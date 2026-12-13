@@ -71,6 +71,11 @@ export class BoardSession {
     return this.options.timeScale;
   }
 
+  /** The board's port now: after a restart it may be a new object. */
+  get currentPort(): SerialPortLike {
+    return this.port;
+  }
+
   get link(): SerialLink {
     if (!this.current) throw new BoardError("port-lost", "not connected");
     return this.current;

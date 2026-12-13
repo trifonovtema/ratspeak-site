@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from "react";
 
 import type { FirmwareRelease } from "@/entities/Release";
-import { BOARD_PORT_FILTERS } from "@/entities/RnodeBoard";
+import { BOARD_PORT_FILTERS, useBoardConnection } from "@/entities/RnodeBoard";
 import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
 import {
@@ -19,8 +19,10 @@ export const FLASH_JOB = "flash";
 const messageOf = (error: unknown) =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 
+/** Step 2: flash the board connected in step 1 (entities/RnodeBoard connection). */
 export const useFlashFirmware = (firmware: FirmwareRelease) => {
   const devices = useDevices();
+  const connection = useBoardConnection();
   const { job, claim } = useBusy();
   const [state, dispatch] = useReducer(flashReducer, initialFlashState);
   const portRequest = useRef<((port: SerialPortLike | null) => void) | null>(
@@ -29,6 +31,7 @@ export const useFlashFirmware = (firmware: FirmwareRelease) => {
   const busy = state.status === "running" || state.status === "waitingForPort";
   /** Another job holds the board, or a flash started before this page was left and opened again still runs. */
   const blocked = job !== null && !busy;
+  const connected = connection.state.status === "connected";
 
   // Leaving the page while asked for the port again: stop waiting, so the
   // flash ends (and lets go of the board) instead of waiting for ever.
@@ -41,28 +44,16 @@ export const useFlashFirmware = (firmware: FirmwareRelease) => {
     [],
   );
 
-  /** Must run from a click: the browser only opens the port picker then. */
   const start = async (mode: FlashMode) => {
-    if (!devices.serial) return;
+    if (!connected) return;
     const release = claim(FLASH_JOB);
     if (!release) return;
     try {
-      let port: SerialPortLike;
-      try {
-        port = await devices.serial.requestPort({
-          filters: BOARD_PORT_FILTERS,
-        });
-      } catch (error) {
-        if (isPortPickerCancelled(error)) return;
-        dispatch({
-          type: "failed",
-          failure: { code: "portPicker", detail: messageOf(error) },
-        });
-        return;
-      }
+      const port = await connection.takePort();
+      if (!port) return;
       const plan = buildFlashPlan(firmware, mode);
       dispatch({ type: "started", plan });
-      await runFlash({
+      const last = await runFlash({
         devices,
         firmware,
         plan,
@@ -74,12 +65,14 @@ export const useFlashFirmware = (firmware: FirmwareRelease) => {
             dispatch({ type: "waitingForPort" });
           }),
       });
+      // Show the board as it is now (it restarted with the new firmware).
+      await connection.giveBack(last);
     } finally {
       release();
     }
   };
 
-  /** "Pick the port again" after a restart; from a click as well. */
+  /** "Pick the port again" after a restart; must run from a click. */
   const pickPortAgain = async () => {
     const resolve = portRequest.current;
     if (!resolve || !devices.serial) return;
@@ -110,6 +103,7 @@ export const useFlashFirmware = (firmware: FirmwareRelease) => {
     state,
     busy,
     blocked,
+    connected,
     start,
     pickPortAgain,
     stopWaitingForPort,

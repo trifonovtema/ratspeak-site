@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { startFlash, useBoard } from "./support.ts";
+import {
+  boardState,
+  connectBoard,
+  flashButton,
+  startFlash,
+  useBoard,
+} from "./support.ts";
 
 const nav = (page: import("@playwright/test").Page) =>
   page.getByRole("navigation");
@@ -52,7 +58,8 @@ test("leaving anyway ends the flash and frees the board", async ({ page }) => {
   await page.goto("/");
   await nav(page).getByRole("link", { name: "Flash" }).click();
   await expect(page.getByTestId("firmware-version")).toContainText("1.86");
-  await page.getByRole("button", { name: "Connect and flash" }).click();
+  await connectBoard(page);
+  await flashButton(page).click();
   await expect(page.getByTestId("flash-port-again")).toBeVisible();
 
   // The Back button is guarded too.
@@ -66,9 +73,11 @@ test("leaving anyway ends the flash and frees the board", async ({ page }) => {
   await nav(page).getByRole("link", { name: "Flash" }).click();
   await expect(page.getByTestId("leave-guard")).toBeHidden();
   await expect(
-    page.getByRole("button", { name: "Connect and flash" }),
+    page.getByRole("button", { name: "Connect", exact: true }),
   ).toBeEnabled();
   await expect(page.getByTestId("flash-board-busy")).toBeHidden();
+  await connectBoard(page);
+  await expect(flashButton(page)).toBeEnabled();
 });
 
 test("the browser's own prompt guards a reload during a flash", async ({
@@ -92,14 +101,17 @@ test("the browser's own prompt guards a reload during a flash", async ({
 
 test("a refused port picker is explained, not swallowed", async ({ page }) => {
   await useBoard(page, { portPickerError: "SecurityError" });
-  await startFlash(page, "update");
-  const failed = page.getByTestId("flash-failed");
-  await expect(failed).toHaveAttribute("data-code", "portPicker");
+  await page.goto("/flash");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const failed = page.getByTestId("connect-failed");
   await expect(failed).toContainText("would not show the list of ports");
-  await expect(page.getByRole("button", { name: "Flash again" })).toBeEnabled();
-
-  await page.getByRole("button", { name: "Store firmware hash" }).click();
-  await expect(page.getByText("would not show the list of ports")).toHaveCount(
-    2,
-  );
+  await expect(failed).toContainText("SecurityError");
+  await expect(
+    page.getByRole("button", { name: "Connect", exact: true }),
+  ).toBeEnabled();
+  await expect(flashButton(page)).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Store firmware hash" }),
+  ).toBeDisabled();
+  expect((await boardState(page)).portOpen).toBe(false);
 });

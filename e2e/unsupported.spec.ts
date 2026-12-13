@@ -17,7 +17,10 @@ test.describe("Firefox", () => {
     await expect(gate).toContainText("Firefox does not support Web Serial");
     await expect(page.getByTestId("firmware-version")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Connect and flash" }),
+      page.getByRole("button", { name: "Connect", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Flash", exact: true }),
     ).toHaveCount(0);
   });
 });

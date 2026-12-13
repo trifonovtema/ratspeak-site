@@ -25,6 +25,11 @@ export const createFakeImageWriter = (board: FakeBoard): ImageWriter => ({
     if (port !== board.port || board.port.lost) {
       throw new DOMException("Failed to open serial port.", "NetworkError");
     }
+    // esptool opens the port itself: the site must have closed its own
+    // connection to the board first.
+    if (board.port.isOpen) {
+      throw new DOMException("The port is already open.", "InvalidStateError");
+    }
     if (board.scenario.bootloaderUnreachable) {
       throw new BootloaderConnectError("Failed to connect with the device");
     }
@@ -53,6 +58,8 @@ export const createFakeImageWriter = (board: FakeBoard): ImageWriter => ({
       done += size;
       if (image.offset === APP_OFFSET) {
         board.runningHash = image.data.slice(image.data.length - 32);
+        board.hasFirmware = true;
+        board.firmwareVersion = board.flashedVersion;
       }
     }
     onStage("restarting");

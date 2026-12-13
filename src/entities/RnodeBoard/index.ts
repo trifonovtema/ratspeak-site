@@ -32,3 +32,12 @@ export {
   type BoardSessionOptions,
   type StoreHashResult,
 } from "./model/boardSession.ts";
+export {
+  BoardConnectionProvider,
+  CONNECT_JOB,
+  useBoardConnection,
+  type BoardConnection,
+  type BoardConnectionState,
+} from "./model/BoardConnection.tsx";
+export { probeBoard, type BoardProbe } from "./model/probe.ts";
+export { BoardCard } from "./ui/BoardCard.tsx";

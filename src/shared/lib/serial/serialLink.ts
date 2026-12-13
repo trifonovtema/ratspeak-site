@@ -76,6 +76,11 @@ export class SerialLink {
     }
   }
 
+  /** Settles when reading stops: closed by us, or the port went away (then `lost`). */
+  get ended(): Promise<void> {
+    return this.readLoop;
+  }
+
   /** Forget frames received so far (pyserial's reset_input_buffer). */
   clear() {
     this.frames = [];

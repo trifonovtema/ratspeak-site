@@ -9,6 +9,9 @@ export const CMD_SF = 0x04;
 export const CMD_CR = 0x05;
 export const CMD_RADIO_STATE = 0x06;
 export const CMD_DETECT = 0x08;
+export const CMD_BOARD = 0x47;
+export const CMD_PLATFORM = 0x48;
+export const CMD_FW_VERSION = 0x50;
 export const CMD_ROM_READ = 0x51;
 export const CMD_ROM_WRITE = 0x52;
 export const CMD_CONF_SAVE = 0x53;
@@ -22,6 +25,14 @@ export const DETECT_RESP = 0x46;
 export const RESET_BYTE = 0xf8;
 export const RADIO_ON = 0x01;
 export const ERROR_EEPROM_LOCKED = 0x03;
+
+/** Board models (Boards.h): the V4 builds report one of these. */
+export const BOARD_HELTEC32_V4 = 0x3f;
+export const BOARD_HELTEC32_V4_R8 = 0xf8;
+export const PLATFORM_ESP32 = 0x80;
+
+/** The radio queries: a zero frequency/bandwidth or 0xFF asks without changing. */
+export const QUERY_BYTE = 0xff;
 
 /** CMD_HASHES selectors. */
 export const HASH_TARGET = 0x01;

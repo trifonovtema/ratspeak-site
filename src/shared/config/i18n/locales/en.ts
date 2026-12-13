@@ -105,14 +105,14 @@ export const en = {
       programs:
         "Close other programs that use the board's port (Arduino IDE, serial monitors, esptool).",
       picker:
-        "When the browser asks, pick the board's port: usually “USB JTAG/serial debug unit” or “Heltec”.",
+        "When the browser asks after “Connect”, pick the board's port: usually “USB JTAG/serial debug unit” or “Heltec”.",
     },
     mode: {
       title: "What to do",
       legend: "Flashing mode",
+      recommended: "Recommended",
       update: {
         title: "Update firmware",
-        badge: "Recommended",
         text: "Writes the new firmware over the old one. The board keeps its settings, its Bluetooth pairings, its node identity and messages.",
       },
       fresh: {
@@ -122,7 +122,24 @@ export const en = {
           "Erases everything on the board: settings, Bluetooth pairings (pair every phone and computer again), the node's identity and its messages.",
       },
     },
-    start: "Connect and flash",
+    start: "Flash",
+    step2: "Step 2: flash",
+    connectFirst: "Connect the board first (step 1).",
+    recommend: {
+      title: "Recommended: {{mode}}",
+      sameFirmware:
+        "The board already runs this release. An update writes it again and keeps the settings and pairings; usually nothing needs doing.",
+      otherFirmware:
+        "The board runs Ratspeak/RNode firmware. An update replaces it and keeps the settings and Bluetooth pairings.",
+      noAnswer:
+        "The board did not answer, so it is new, blank or runs other firmware (or an app holds it, see above). A fresh install sets it up from scratch.",
+      otherBoard:
+        "The board reports another model than a Heltec V4. Check that it is the right board; a fresh install replaces whatever it runs.",
+      deviceInfoMissing:
+        "The board has no device info. A fresh install sets it up whole: device info, firmware check and the network's radio settings.",
+      deviceInfoInvalid:
+        "The board's device info is damaged and locked; only a fresh install (which erases everything) can clear it.",
+    },
     startAgain: "Flash again",
     confirmFresh: {
       title: "Erase the board completely?",
@@ -203,9 +220,52 @@ export const en = {
       unknown: "Something unexpected went wrong.",
     },
   },
+  connect: {
+    title: "Step 1: connect the board",
+    lead: "Plug the board in and pick its port. The site only asks the board about itself: nothing is written and the board does not restart.",
+    action: "Connect",
+    busy: "Connecting…",
+    asking: "Asking the board about itself…",
+    recheck: "Check again",
+    disconnect: "Disconnect",
+    inUse: "The board is busy: the site is working with it.",
+    unplugged: "The board was unplugged. Plug it in and connect again.",
+    notBack:
+      "The board did not come back on USB after restarting. Plug it in again and press Connect.",
+  },
+  board: {
+    model: "Board",
+    heltecV4: "Heltec WiFi LoRa 32 V4",
+    otherBoard: "another board (model {{model}})",
+    unknown: "unknown",
+    firmware: "Firmware",
+    firmwareVersion: "Ratspeak/RNode {{version}}",
+    firmwareAnswers: "Ratspeak/RNode",
+    thisRelease: "this release",
+    otherRelease: "not this release",
+    check: "Firmware check",
+    checkOk: "in place",
+    checkMissing: "missing: use “Store firmware hash” below",
+    deviceInfo: "Device info",
+    deviceInfoValid: "in place (serial {{serial}})",
+    deviceInfoMissing: "missing",
+    deviceInfoInvalid: "damaged",
+    radio: "Radio",
+    radioNotSet: "not set",
+    radioValues:
+      "{{frequency}} MHz, {{bandwidth}} kHz, SF{{sf}}, CR 4/{{cr}}, {{power}} dBm",
+    radioStandard: "network standard",
+    noAnswer: {
+      title: "The board does not answer",
+      app: "If the Ratspeak app is connected to it over Bluetooth, disconnect the app (or turn Bluetooth off on the phone), then press “Check again”.",
+      blank:
+        "A new or blank board, or one with other firmware, never answers: that is fine, choose Fresh install below.",
+    },
+  },
   tools: {
     title: "Board tools",
     lead: "For a board that already runs this firmware. Disconnect the Ratspeak app from the board first.",
+    connectFirst: "Connect the board first (step 1).",
     hash: {
       title: "Store firmware hash",
       text: "If the app connects to the board but keeps reconnecting about every 20 seconds and no messages go over the radio, the board is probably missing its firmware check. This repairs it for the firmware the board runs now, then restarts the board.",

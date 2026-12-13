@@ -307,7 +307,36 @@ machine you deploy from; `make deploy-syntax` checks the playbook.
 
 ## Flashing, step by step
 
-What the Flash page does, mapped to the firmware fork's tools
+The Flash page works in two steps.
+
+**Step 1, Connect.** The user picks the port once. The site opens it in
+normal (KISS) mode, without touching DTR or RTS and without a restart,
+and only asks: `DETECT`, `FW_VERSION`, `BOARD`, `PLATFORM`, the running
+and stored firmware hashes (`HASHES`), the device info (`ROM_READ`) and
+the radio settings (the firmware's queries: a zero frequency or bandwidth,
+0xFF for power, SF and CR). The card shows the board, the firmware version
+and whether it is this release, the firmware check, the device info and
+the radio. A board that never answers is new, blank, runs other firmware,
+or is held by the Ratspeak app over Bluetooth: the card says to disconnect
+the app and check again, and that a blank board is fine with a fresh
+install. From the answers the page preselects and explains a mode:
+
+| The board                                               | Preselected     |
+| ------------------------------------------------------- | --------------- |
+| answers, device info in place (this or another release) | Update firmware |
+| does not answer                                         | Fresh install   |
+| reports another board model                             | Fresh install   |
+| has no device info, or a damaged locked one             | Fresh install   |
+
+**Step 2, Flash** (enabled only while connected) closes the KISS
+connection and hands the same port to esptool-js; the board tools use the
+connected board the same way. Afterwards the page opens the board again
+(it may come back as a new port after restarting) and refreshes the card.
+"Disconnect" closes the port; leaving the page does too. While the
+connect step, a flash or a board tool works with the board, the other
+buttons are disabled and leaving the page asks first.
+
+What step 2 does, mapped to the firmware fork's tools
 (`ratspeak/tools/flash.sh` in rnode-urns):
 
 | Step               | Update firmware                                                                                | Fresh install                                                                         |
@@ -346,20 +375,23 @@ display shows the signed-device logo.
    `/firmware/`, as the server will).
 3. Chrome or Edge on the computer with the board: open
    `http://localhost:5173/flash`.
-4. **Update**: choose "Update firmware", "Connect and flash", pick the
-   board's port. Expect all steps done, then pair from the app as before
-   (pairings kept). `make rs-log PORT=...` in rnode-urns should show the
+4. **Connect**: pick the board's port. Expect the card: Heltec V4, the
+   firmware version, device info in place, the saved radio settings, and
+   no restart (the display stays as it was).
+5. **Update**: "Update firmware" should be preselected; press "Flash".
+   Expect all steps done, then pair from the app as before (pairings
+   kept). `make rs-log PORT=...` in rnode-urns should show the
    radio up (no `hw=0`).
-5. **Fresh install**: choose it, confirm the dialog. Expect "got a new
+6. **Fresh install**: choose it, confirm the dialog. Expect "got a new
    one" (device info written). Delete the old pairing on the phone, pair
    again with the code on the board's display; the app's RNode interface
    should come online at 14 dBm.
-6. **Board tools**: "Apply standard settings" (board restarts), "Store
-   firmware hash" (board restarts, no error).
-7. **Errors**: connect the Ratspeak app over Bluetooth and flash: expect
-   the "does not answer over USB" message after writing; disconnect the
-   app and use "Store firmware hash". Pull the cable mid-write: expect
-   "disconnected", then flash again.
+7. **Board tools**: "Apply standard settings" (board restarts), "Store
+   firmware hash" (board restarts, no error); no port picker for either.
+8. **Errors**: connect the Ratspeak app over Bluetooth, then Connect:
+   expect the card's "does not answer" with the advice to disconnect the
+   app; disconnect it and "Check again". Pull the cable mid-write: expect
+   "disconnected", then Connect and flash again.
 
 ## Licenses
 
