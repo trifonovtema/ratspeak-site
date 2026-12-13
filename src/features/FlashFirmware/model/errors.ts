@@ -9,6 +9,7 @@ export type FlashErrorCode =
   | "downloadFailed"
   | "fileCorrupt"
   | "portBusy"
+  | "portPicker"
   | "bootloaderUnreachable"
   | "wrongChip"
   | "disconnected"

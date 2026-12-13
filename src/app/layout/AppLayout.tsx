@@ -5,6 +5,8 @@ import { Outlet } from "react-router-dom";
 import { AppFooter } from "@/widgets/AppFooter";
 import { AppHeader } from "@/widgets/AppHeader";
 
+import { LeaveGuard } from "./LeaveGuard.tsx";
+
 export const AppLayout = () => {
   const { t } = useTranslation();
   return (
@@ -30,6 +32,7 @@ export const AppLayout = () => {
         </Suspense>
       </main>
       <AppFooter />
+      <LeaveGuard />
     </div>
   );
 };

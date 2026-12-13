@@ -35,6 +35,8 @@ export interface FakeBoardScenario {
   disconnectWhileWritingAt?: number;
   /** The port picker is closed without choosing. */
   cancelPortPicker?: boolean;
+  /** The browser refuses to show the port picker with this DOMException name (e.g. SecurityError). */
+  portPickerError?: string;
   /** The board comes back on USB as a new port object after a restart. */
   reenumerate?: boolean;
   /** RADIO_STATE never reports the radio on. */
@@ -356,12 +358,19 @@ export class FakeBoard {
 
 export const createFakeSerialApi = (board: FakeBoard): SerialApi => ({
   requestPort: () =>
-    board.scenario.cancelPortPicker
+    board.scenario.portPickerError
       ? Promise.reject(
-          new DOMException("No port selected by the user.", "NotFoundError"),
+          new DOMException(
+            "The port picker was refused.",
+            board.scenario.portPickerError,
+          ),
         )
-      : // Picking the board after it went missing finds it again, as if
-        // it had just been plugged back in.
-        Promise.resolve(board.plugBackIn()),
+      : board.scenario.cancelPortPicker
+        ? Promise.reject(
+            new DOMException("No port selected by the user.", "NotFoundError"),
+          )
+        : // Picking the board after it went missing finds it again, as if
+          // it had just been plugged back in.
+          Promise.resolve(board.plugBackIn()),
   getPorts: () => Promise.resolve(board.ports.filter((port) => !port.lost)),
 });

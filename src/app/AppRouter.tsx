@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 
 import { DownloadsPage } from "@/pages/DownloadsPage";
 import { FlashPage } from "@/pages/FlashPage";
@@ -9,20 +9,17 @@ import { AppRoutes, RoutePaths } from "@/shared/config/routes.ts";
 
 import { AppLayout } from "./layout/AppLayout.tsx";
 
-export const AppRouter = () => (
-  <Routes>
-    <Route element={<AppLayout />}>
-      <Route index element={<HomePage />} />
-      <Route path={RoutePaths[AppRoutes.FLASH]} element={<FlashPage />} />
-      <Route
-        path={RoutePaths[AppRoutes.DOWNLOADS]}
-        element={<DownloadsPage />}
-      />
-      <Route path={RoutePaths[AppRoutes.HELP]} element={<HelpPage />} />
-      <Route
-        path={RoutePaths[AppRoutes.NOT_FOUND]}
-        element={<NotFoundPage />}
-      />
-    </Route>
-  </Routes>
-);
+/** A data router: only it lets the layout hold navigation during a flash (useBlocker). */
+export const createAppRouter = () =>
+  createBrowserRouter([
+    {
+      element: <AppLayout />,
+      children: [
+        { index: true, element: <HomePage /> },
+        { path: RoutePaths[AppRoutes.FLASH], element: <FlashPage /> },
+        { path: RoutePaths[AppRoutes.DOWNLOADS], element: <DownloadsPage /> },
+        { path: RoutePaths[AppRoutes.HELP], element: <HelpPage /> },
+        { path: RoutePaths[AppRoutes.NOT_FOUND], element: <NotFoundPage /> },
+      ],
+    },
+  ]);

@@ -2,6 +2,12 @@ export const en = {
   app: {
     name: "Ratspeak LoRa",
     skipToContent: "Skip to content",
+    leave: {
+      title: "Leave while the board is being written?",
+      text: "The site is working with the board. Leaving this page now can leave it half-written (it can always be flashed again, but it will not work until then). Stay until it finishes.",
+      stay: "Stay on this page",
+      leave: "Leave anyway",
+    },
     nav: {
       label: "Main",
       home: "Home",
@@ -23,6 +29,8 @@ export const en = {
   },
   common: {
     loading: "Loading…",
+    boardBusy:
+      "The board is busy with another task on this site. Wait until it finishes.",
     version: "Version {{version}}",
     released: "Released {{date}}",
     size: "Size",
@@ -139,6 +147,7 @@ export const en = {
       },
     },
     imageProgress: "{{name}} at {{offset}}: {{percent}} %",
+    imageLabel: "{{name}} at {{offset}}",
     keepOpen: "Keep this page open and the board plugged in until it finishes.",
     portAgain: {
       title: "The board did not come back on its own",
@@ -167,6 +176,8 @@ export const en = {
         "The firmware files could not be downloaded. Check the internet connection and try again.",
       fileCorrupt:
         "A downloaded file does not match the published checksum, so nothing was written. Reload the page and try again; if it keeps happening, report it.",
+      portPicker:
+        "The browser would not show the list of ports. Reload the page and try again; if it keeps happening, check that this site may use serial ports in the browser's site settings.",
       portBusy:
         "The port could not be opened: another program is using it. Close the Arduino IDE, serial monitors or another browser tab using the board, then try again.",
       bootloaderUnreachable:

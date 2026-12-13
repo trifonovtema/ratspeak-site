@@ -65,18 +65,28 @@ export const FlashProgress = ({ state }: { state: FlashState }) => {
             const percent = image.total
               ? Math.min(100, Math.round((image.written / image.total) * 100))
               : 0;
-            const label = t("flash.imageProgress", {
-              name: image.name,
-              offset: formatOffset(
-                state.plan?.images.find((file) => file.role === image.role)
-                  ?.offset ?? 0,
-              ),
-              percent,
-            });
+            const offset = formatOffset(
+              state.plan?.images.find((file) => file.role === image.role)
+                ?.offset ?? 0,
+            );
+            // The percent changes many times a second: shown, not spoken
+            // (the progress bar carries the value for screen readers).
             return (
               <li key={image.role} className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground">{label}</span>
-                <Progress value={percent} aria-label={label} />
+                <span aria-hidden className="text-xs text-muted-foreground">
+                  {t("flash.imageProgress", {
+                    name: image.name,
+                    offset,
+                    percent,
+                  })}
+                </span>
+                <Progress
+                  value={percent}
+                  aria-label={t("flash.imageLabel", {
+                    name: image.name,
+                    offset,
+                  })}
+                />
               </li>
             );
           })}

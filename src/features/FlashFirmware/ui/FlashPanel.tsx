@@ -26,7 +26,7 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
   const { t } = useTranslation();
   const [mode, setMode] = useState<FlashMode>("update");
   const [confirmingFresh, setConfirmingFresh] = useState(false);
-  const { state, busy, start, pickPortAgain, stopWaitingForPort } =
+  const { state, busy, blocked, start, pickPortAgain, stopWaitingForPort } =
     useFlashFirmware(firmware);
   const finished = state.status === "done" || state.status === "failed";
 
@@ -37,13 +37,25 @@ export const FlashPanel = ({ firmware }: { firmware: FirmwareRelease }) => {
 
   return (
     <div className="flex flex-col gap-6">
-      <FlashModeChoice value={mode} onChange={setMode} disabled={busy} />
+      <FlashModeChoice
+        value={mode}
+        onChange={setMode}
+        disabled={busy || blocked}
+      />
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="lg" onClick={onStart} disabled={busy}>
+        <Button size="lg" onClick={onStart} disabled={busy || blocked}>
           {finished ? t("flash.startAgain") : t("flash.start")}
         </Button>
         {busy && (
           <p className="text-sm text-muted-foreground">{t("flash.keepOpen")}</p>
+        )}
+        {blocked && (
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="flash-board-busy"
+          >
+            {t("common.boardBusy")}
+          </p>
         )}
       </div>
 
