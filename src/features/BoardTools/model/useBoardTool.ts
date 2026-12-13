@@ -12,8 +12,8 @@ import {
 } from "@/entities/RnodeBoard";
 import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
-import type { SerialPortLike } from "@/shared/lib/serial";
 import { errorMessage } from "@/shared/lib/errors.ts";
+import type { SerialPortLike } from "@/shared/lib/serial";
 
 export type BoardTool = "hash" | "radio";
 

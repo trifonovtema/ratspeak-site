@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";
 import { formatRadio } from "@/shared/lib/format.ts";
+import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";
 import { Badge } from "@/shared/ui/badge.tsx";
 
 import {

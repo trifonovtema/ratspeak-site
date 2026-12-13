@@ -11,13 +11,13 @@ import {
 
 import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
+import { errorMessage } from "@/shared/lib/errors.ts";
 import {
   isPortPickerCancelled,
   reopenPort,
   SerialLink,
   type SerialPortLike,
 } from "@/shared/lib/serial";
-import { errorMessage } from "@/shared/lib/errors.ts";
 import { sleep } from "@/shared/lib/sleep.ts";
 
 import { leaveBoard } from "./boardLink.ts";
@@ -217,7 +217,8 @@ export const BoardConnectionProvider = ({
     const chosen = port.current;
     if (!chosen) return null;
     const before = state.status === "connected" ? state.probe : null;
-    // No CMD_LEAVE: esptool restarts the board into its bootloader anyway.
+    // No CMD_LEAVE: the job restarts the board (esptool, or the tool
+    // itself), and Disconnect says goodbye later.
     await closeLink(false);
     update({ status: "inUse", probe: before, boardId: boardId.current });
     return chosen;

@@ -1,4 +1,5 @@
 import {
+  boardFirmwareVersion,
   compareFirmwareBuild,
   type BoardProbe,
   type ReleaseBuild,
@@ -55,7 +56,7 @@ export const recommendMode = (
     return { mode: "fresh", reason: "deviceInfoMissing" };
   const build = compareFirmwareBuild(probe, release);
   const versions = {
-    board: probe.forkVersion ?? probe.firmware?.version ?? "?",
+    board: boardFirmwareVersion(probe) ?? "?",
     release: release.forkVersion,
   };
   switch (build.kind) {

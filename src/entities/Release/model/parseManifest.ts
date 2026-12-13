@@ -103,7 +103,7 @@ const parseFile = (
 };
 
 /** Optional (older manifests have none); when present, 1-32 printable characters. */
-const parseForkVersion = (
+const readForkVersionField = (
   raw: unknown,
   path: string,
   errors: string[],
@@ -176,7 +176,7 @@ const parseFirmware = (
     }
   });
 
-  const forkVersion = parseForkVersion(raw.forkVersion, "firmware", errors);
+  const forkVersion = readForkVersionField(raw.forkVersion, "firmware", errors);
   const source = parseFile(raw.source, "firmware.source", base, errors);
   if (errors.length > start || !source) return null;
   return {
@@ -236,7 +236,7 @@ const parseApps = (
       ...file,
       platform: entry.platform as AppPlatform,
       version: entry.version,
-      forkVersion: parseForkVersion(entry.forkVersion, path, errors),
+      forkVersion: readForkVersionField(entry.forkVersion, path, errors),
       variant,
     });
   });

@@ -15,10 +15,11 @@ import {
 } from "@/shared/ui/alert-dialog.tsx";
 
 /**
- * While a board job runs (a flash or a board tool), asks before leaving:
- * the browser's own prompt for a reload, a closed tab or another site,
- * this dialog for the site's own links and the Back button. Leaving
- * mid-write is the one way to leave a board half-flashed.
+ * While the site works with the board (Connect asking it, a flash or a
+ * board tool), asks before leaving: the browser's own prompt for a
+ * reload, a closed tab or another site, this dialog for the site's own
+ * links and the Back button. Leaving mid-write is the one way to leave a
+ * board half-flashed.
  */
 export const LeaveGuard = () => {
   const { t } = useTranslation();

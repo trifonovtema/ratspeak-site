@@ -4,11 +4,11 @@ import type { FirmwareRelease } from "@/entities/Release";
 import { BOARD_PORT_FILTERS, useBoardConnection } from "@/entities/RnodeBoard";
 import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
+import { errorMessage } from "@/shared/lib/errors.ts";
 import {
   isPortPickerCancelled,
   type SerialPortLike,
 } from "@/shared/lib/serial";
-import { errorMessage } from "@/shared/lib/errors.ts";
 
 import { flashReducer, initialFlashState } from "./flashState.ts";
 import { buildFlashPlan, type FlashMode } from "./plan.ts";
