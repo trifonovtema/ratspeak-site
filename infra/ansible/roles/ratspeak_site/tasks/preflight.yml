@@ -5,11 +5,12 @@
       - ratspeak_site_mode in ["static", "container"]
       - ratspeak_site_domain | length > 0
       - ratspeak_site_nginx_name | length > 0
-      - not (ratspeak_site_obtain_cert | bool) or (ratspeak_site_ssl_email | length > 0 and "CHANGE_ME" not in ratspeak_site_ssl_email)
+      - '"CHANGE_ME" not in ratspeak_site_ssl_email'
       - ratspeak_site_container_port | int > 0
     fail_msg: >-
-      ratspeak_site_mode must be static or container, and the domain, nginx
-      name and Let's Encrypt e-mail (vault_ratspeak_site_ssl_email) must be set.
+      ratspeak_site_mode must be static or container, the domain and nginx
+      name must be set, and the Let's Encrypt e-mail
+      (vault_ratspeak_site_ssl_email) must be real or empty.
     quiet: true
 
 - name: Check that nginx is installed (tema-slalom's nginx role installs it)

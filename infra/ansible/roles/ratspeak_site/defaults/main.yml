@@ -1,7 +1,8 @@
 ---
 # Public name of the site; its own Let's Encrypt certificate is issued for it.
 ratspeak_site_domain: rns.trifonovtema.ru
-# Let's Encrypt account e-mail (set it from the vault).
+# Let's Encrypt account e-mail (set it from the vault). Empty: use the
+# account already registered on the server.
 ratspeak_site_ssl_email: ""
 # Get the certificate when it is missing (certbot --webroot).
 ratspeak_site_obtain_cert: true

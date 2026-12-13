@@ -11,8 +11,11 @@ IMAGE_ARCHIVE   := release/ratspeak-site-image.tar
 ANSIBLE_DIR := infra/ansible
 # Extra ansible-playbook options, e.g. ANSIBLE_ARGS="--limit ratspeak-site -v".
 ANSIBLE_ARGS ?=
+VAULT_FILE  := $(ANSIBLE_DIR)/inventories/prod/group_vars/prod/vault.yml
+# The vault password is asked only when vault.yml is encrypted.
+VAULT_ARGS  ?= $(if $(shell grep -s -l '^\$$ANSIBLE_VAULT' $(VAULT_FILE)),--ask-vault-pass,)
 ANSIBLE := cd $(ANSIBLE_DIR) && ANSIBLE_CONFIG=ansible.cfg ansible-playbook \
-	--ask-vault-pass playbooks/site.yml $(ANSIBLE_ARGS)
+	$(VAULT_ARGS) playbooks/site.yml $(ANSIBLE_ARGS)
 
 .DEFAULT_GOAL := help
 .PHONY: help install dev dev-mock lint fmt test test-watch coverage e2e e2e-install e2e-ui \

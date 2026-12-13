@@ -247,7 +247,10 @@ it did, and does not reload nginx.
 1. **DNS**: an `A` record for `rns.trifonovtema.ru` to the server's IPv4
    address. No `AAAA`: the server's nginx (tema-slalom's config and this
    one) listens on IPv4 only, so IPv6 clients would fail.
-2. **Vault** with the server and e-mail (gitignored; the repo is public):
+2. **Vault** with the server and e-mail (gitignored; the repo is public).
+   An empty e-mail uses the certbot account already on the server
+   (tema-slalom's); encrypting is optional, `make deploy` asks for the
+   vault password only for an encrypted file:
 
    ```bash
    cd infra/ansible/inventories/prod/group_vars/prod
@@ -260,7 +263,7 @@ it did, and does not reload nginx.
 
    ```bash
    certbot certonly --webroot -w /var/www/letsencrypt -d rns.trifonovtema.ru \
-       --cert-name rns.trifonovtema.ru --agree-tos --email <vault e-mail> \
+       --cert-name rns.trifonovtema.ru --agree-tos [--email <vault e-mail>] \
        --non-interactive --deploy-hook "systemctl reload nginx"
    ```
 

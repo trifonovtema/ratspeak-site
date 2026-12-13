@@ -2,6 +2,8 @@
 # Its own certificate, through the webroot tema-slalom's nginx role set up
 # (/var/www/letsencrypt). --deploy-hook is stored with this certificate's
 # renewal settings: renewals reload nginx even without tema-slalom's hook.
+# With no e-mail set, certbot uses the account already registered on the
+# server (tema-slalom's); with none there, it stops and asks for an e-mail.
 
 - name: Get the Let's Encrypt certificate
   ansible.builtin.command: >-
@@ -10,7 +12,7 @@
     -d {{ ratspeak_site_domain }}
     --cert-name {{ ratspeak_site_domain }}
     --agree-tos
-    --email {{ ratspeak_site_ssl_email }}
+    {{ ('--email ' ~ ratspeak_site_ssl_email) if ratspeak_site_ssl_email else '' }}
     --non-interactive
     --deploy-hook "systemctl reload nginx"
   args:
