@@ -14,7 +14,10 @@
 #   FIRMWARE_DIR     the firmware fork                     ($RATSPEAK_ROOT/rnode-urns)
 #   FIRMWARE_ENV     PlatformIO env                        (heltec32v4pa_urns)
 #   FIRMWARE_COMMIT  commit the binaries were built from   (HEAD, checked)
-#   APP_DIR          the Ratspeak fork                     ($RATSPEAK_ROOT/Ratspeak)
+#   APP_DIR          the Ratspeak checkout the apps were built in ($RATSPEAK_ROOT/Ratspeak;
+#                    a worktree of another branch works); version, commit, macOS
+#                    bundle and LICENSE all come from it
+#   APP_COMMIT       Ratspeak commit the apps were built from (HEAD of APP_DIR)
 #   APK              Android package   ($RATSPEAK_ROOT/dist/Tema-Ratspeak-<version>.apk,
 #                                       else the debug APK)
 #   MAC_APP          macOS app bundle  (release bundle, else the debug bundle)
@@ -127,6 +130,22 @@ APP_VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["v
   "$APP_DIR/src-tauri/tauri.conf.json" 2>/dev/null || echo "")
 [[ -n $APP_VERSION ]] || die "cannot read the app version from $APP_DIR/src-tauri/tauri.conf.json"
 
+# The binaries carry no commit id: record the checkout they were built in.
+# Uncommitted changes are noted (in the manifest and the notes), not refused:
+# the Ratspeak sources are not part of this release.
+APP_DIRTY=false
+if [[ -z ${APP_COMMIT:-} ]]; then
+  APP_COMMIT=$(git -C "$APP_DIR" rev-parse HEAD 2>/dev/null) \
+    || die "$APP_DIR is not a git checkout: set APP_COMMIT=<sha> to the Ratspeak commit the apps were built from"
+  if [[ -n $(git -C "$APP_DIR" status --porcelain --untracked-files=no) ]]; then
+    APP_DIRTY=true
+    echo "release: warning: $APP_DIR has uncommitted changes; recorded as $APP_COMMIT plus local changes" >&2
+  fi
+fi
+APP_SHORT=${APP_COMMIT:0:12}
+APP_BRANCH=$(git -C "$APP_DIR" branch --show-current 2>/dev/null || true)
+note "Ratspeak $APP_VERSION from $APP_DIR at $APP_SHORT${APP_BRANCH:+ ($APP_BRANCH)}$([[ $APP_DIRTY == true ]] && echo ', with uncommitted changes')"
+
 APK_VARIANT=release
 if [[ -z ${APK:-} ]]; then
   APK=$RATSPEAK_ROOT/dist/Tema-Ratspeak-$APP_VERSION.apk
@@ -181,10 +200,10 @@ fi
 # GitHub Release asset as a mirror (release downloads are slow in Russia).
 python3 - "$OUT" "$TAG" "$DOWNLOAD_BASE" "$FIRMWARE_ENV" "$FW_VERSION" "$FIRMWARE_COMMIT" \
   "$APP_HASH" "$SOURCE" "$APP_VERSION" "$APK_NAME" "$APK_VARIANT" "$MAC_NAME" "$MAC_VARIANT" \
-  "$LICENSE_NAME" <<'PY'
+  "$LICENSE_NAME" "$APP_COMMIT" "$APP_DIRTY" <<'PY'
 import datetime, hashlib, json, os, sys
 (out, tag, base, env, fw_version, commit, app_hash, source, app_version,
- apk, apk_variant, mac, mac_variant, license_name) = sys.argv[1:]
+ apk, apk_variant, mac, mac_variant, license_name, app_commit, app_dirty) = sys.argv[1:]
 
 def info(path, url, **extra):
     data = open(path, "rb").read()
@@ -199,11 +218,13 @@ layout = [("bootloader", "bootloader.bin", "0x0"), ("partitions", "partitions.bi
           ("boot_app0", "boot_app0.bin", "0xe000"), ("app", "firmware.bin", "0x10000")]
 files = [info(os.path.join(out, "firmware", name), name, role=role, offset=offset)
          for role, name, offset in layout]
+# The Ratspeak commit the apps were built from ("dirty": local changes too).
+built = {"commit": app_commit, **({"dirty": True} if app_dirty == "true" else {})}
 apps = []
 if apk:
-    apps.append(asset(apk, platform="android", version=app_version, variant=apk_variant))
+    apps.append(asset(apk, platform="android", version=app_version, variant=apk_variant, **built))
 if mac:
-    apps.append(asset(mac, platform="macos", version=app_version, variant=mac_variant))
+    apps.append(asset(mac, platform="macos", version=app_version, variant=mac_variant, **built))
 manifest = {
     "schema": 1,
     "version": tag,
@@ -223,6 +244,9 @@ PY
   echo "Unofficial build based on Reticulum, Ratspeak and URNS; not made or endorsed by those projects."
   echo
   echo "- Firmware $FW_VERSION for Heltec WiFi LoRa 32 V4 (\`$FIRMWARE_ENV\`), built from rnode-urns \`$SHORT\`. Flash it from the site. The complete source of this build is \`$SOURCE\` (GNU GPL v3)."
+  if [[ -n $APK_NAME || -n $MAC_NAME ]]; then
+    echo "- The apps are built from Ratspeak \`$APP_SHORT\`${APP_BRANCH:+ (branch \`$APP_BRANCH\`)}$([[ $APP_DIRTY == true ]] && echo ' with uncommitted changes')."
+  fi
   [[ -n $APK_NAME ]] && echo "- Ratspeak $APP_VERSION for Android: \`$APK_NAME\` ($APK_VARIANT build)."
   [[ -n $MAC_NAME ]] && echo "- Ratspeak $APP_VERSION for macOS (Apple silicon, not signed by Apple): \`$MAC_NAME\` ($MAC_VARIANT build)."
   [[ -n $LICENSE_NAME ]] && echo "- Ratspeak is distributed under the Reticulum License: see \`$LICENSE_NAME\`."

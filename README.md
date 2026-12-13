@@ -152,7 +152,11 @@ make release                       # or: TAG=v2026.12.13 make release
    APK), zips the macOS app with `ditto` (the release bundle from
    `make mac-release` in the Ratspeak fork as `Tema-Ratspeak-<version>-macos.zip`,
    else the debug bundle as `…-macos-debug.zip`, shown as a test build)
-   and copies Ratspeak's `LICENSE` as `Ratspeak-LICENSE.txt`.
+   and copies Ratspeak's `LICENSE` as `Ratspeak-LICENSE.txt`. All of it
+   comes from `APP_DIR` (default `../Ratspeak`; a worktree of another
+   branch works, e.g. `APP_DIR=../sos-wt make release`), and the Ratspeak
+   commit at its HEAD goes into the manifest (`commit` on each app,
+   `dirty` if the checkout had uncommitted changes) and the notes.
 5. Writes `release/out/<tag>/firmware/manifest.json`, the downloads to
    `release/out/<tag>/assets/`, `release/out/<tag>/latest.json` and
    `release/out/<tag>/notes.md`, and the tag to `release/out/LATEST`.
