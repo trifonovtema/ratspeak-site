@@ -131,9 +131,70 @@ test("help answers open and close", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the nav marks the current page, and Back and Forward follow", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await nav.getByRole("link", { name: "Help" }).click();
+  await expect(page).toHaveURL(/\/help$/);
+  await expect(page).toHaveTitle("Help · Ratspeak LoRa");
+  await expect(nav.getByRole("link", { name: "Help" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(nav.getByRole("link", { name: "Home" })).not.toHaveAttribute(
+    "aria-current",
+  );
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Messages over LoRa radio",
+  );
+  await page.goForward();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help");
+});
+
+test("the current page stays on screen until the next one has loaded", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/HelpPage-[\w-]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Messages over LoRa radio",
+  );
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Help" })
+    .click();
+  await expect(page).toHaveURL(/\/help$/);
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Messages over LoRa radio",
+  );
+  await expect(page.getByText("Loading…")).toBeHidden();
+  release();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help");
+});
+
+test("an address with a trailing slash shows its page", async ({ page }) => {
+  await page.goto("/downloads/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Downloads");
+});
+
 test("unknown addresses show a page, not an error", async ({ page }) => {
   await page.goto("/no-such-page");
   await expect(
     page.getByRole("heading", { name: "Page not found" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Go to the home page" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });

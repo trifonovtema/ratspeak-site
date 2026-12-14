@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-import { Outlet } from "react-router-dom";
+import { Suspense, type ReactNode } from "react";
 
 import { AppFooter } from "@/widgets/AppFooter";
 import { AppHeader } from "@/widgets/AppHeader";
@@ -7,7 +6,7 @@ import { useTranslation } from "@/shared/config/i18n";
 
 import { LeaveGuard } from "./LeaveGuard.tsx";
 
-export const AppLayout = () => {
+export const AppLayout = ({ children }: { children: ReactNode }) => {
   const { t } = useTranslation();
   return (
     <div className="flex min-h-svh flex-col">
@@ -28,7 +27,7 @@ export const AppLayout = () => {
             <p className="text-muted-foreground">{t("common.loading")}</p>
           }
         >
-          <Outlet />
+          {children}
         </Suspense>
       </main>
       <AppFooter />

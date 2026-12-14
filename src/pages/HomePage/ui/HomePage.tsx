@@ -4,11 +4,11 @@ import {
   MessagesSquareIcon,
   RadioTowerIcon,
 } from "lucide-react";
-import { Link } from "react-router-dom";
 
 import { useTranslation } from "@/shared/config/i18n";
 import { AppRoutes, RoutePaths } from "@/shared/config/routes.ts";
 import { useDocumentTitle } from "@/shared/lib/hooks/useDocumentTitle.ts";
+import { Link } from "@/shared/lib/router";
 import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";
 import { Button } from "@/shared/ui/button.tsx";
 import {

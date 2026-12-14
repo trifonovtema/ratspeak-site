@@ -1,9 +1,9 @@
 import { RadioTowerIcon } from "lucide-react";
-import { Link, NavLink } from "react-router-dom";
 
 import { LanguageSwitcher } from "@/features/SwitchLanguage";
 import { useTranslation } from "@/shared/config/i18n";
 import { AppRoutes, RoutePaths } from "@/shared/config/routes.ts";
+import { Link, NavLink } from "@/shared/lib/router";
 import { cn } from "@/shared/lib/utils.ts";
 
 const NAV = [

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { useBlocker } from "react-router-dom";
-
 import { useBusy } from "@/shared/lib/busy";
+import { useBlocker } from "@/shared/lib/router";
 
 // Loaded once the site works with the board: only then can it be needed.
 const LeaveDialog = lazy(() => import("./LeaveDialog.tsx"));
@@ -20,8 +19,7 @@ export const LeaveGuard = () => {
   const leaving = useRef(false);
 
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      busy && currentLocation.pathname !== nextLocation.pathname,
+    ({ currentPath, nextPath }) => busy && currentPath !== nextPath,
   );
 
   useEffect(() => {
