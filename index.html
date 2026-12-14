@@ -11,6 +11,30 @@
     <meta name="theme-color" content="#0f172a" />
     <title>Ratspeak LoRa</title>
     <!--
+      Sets <html lang> before the first paint, picking the language as
+      src/shared/config/i18n/language.ts does (the saved choice, else the
+      first browser language the site has, else English), so the first
+      paint below is laid out for it. The CSP allows exactly this script by
+      its sha256 (docker/security-headers.inc, the ansible site.conf.j2);
+      config/csp.test.ts fails until both carry the new hash after a change.
+    -->
+    <script>
+      (function () {
+        var languages = ["en", "ru"];
+        var saved = null;
+        try {
+          saved = localStorage.getItem("ratspeak-site.language");
+        } catch (error) {}
+        var language = languages.indexOf(saved) >= 0 ? saved : null;
+        var browser = navigator.languages || [];
+        for (var i = 0; !language && i < browser.length; i++) {
+          var base = String(browser[i]).toLowerCase().split("-")[0];
+          if (languages.indexOf(base) >= 0) language = base;
+        }
+        document.documentElement.lang = language || "en";
+      })();
+    </script>
+    <!--
       First paint before the scripts run: the header's shape and a few
       neutral blocks in the site's colours, no text but the name. React
       replaces it; the header keeps its size (AppHeader's measures).
@@ -82,8 +106,8 @@
         border: 1px solid var(--sk-line);
         border-radius: 0.5rem;
       }
-      /* AppHeader's nav: links with px-2 and gap-x-1, 2rem tall. The bars
-         have the Russian labels' widths (the main audience), so the nav wraps
+      /* AppHeader's nav: links with px-2 and gap-x-1, 2rem tall. Each bar
+         has its label's width in the page's language, so the nav wraps
          onto a second row on the same phones as the real one. */
       .sk-n {
         display: flex;
@@ -100,6 +124,30 @@
       }
       .sk-n i {
         margin: 0.625rem 0.5rem;
+      }
+      .sk-n i:nth-child(1) {
+        width: 2.4875rem;
+      }
+      .sk-n i:nth-child(2) {
+        width: 5.425rem;
+      }
+      .sk-n i:nth-child(3) {
+        width: 4.4563rem;
+      }
+      .sk-n i:nth-child(4) {
+        width: 1.8688rem;
+      }
+      :lang(ru) .sk-n i:nth-child(1) {
+        width: 3.4875rem;
+      }
+      :lang(ru) .sk-n i:nth-child(2) {
+        width: 7.1063rem;
+      }
+      :lang(ru) .sk-n i:nth-child(3) {
+        width: 3.8188rem;
+      }
+      :lang(ru) .sk-n i:nth-child(4) {
+        width: 3.4938rem;
       }
       .sk-m {
         flex: 1;
@@ -172,10 +220,10 @@
             </span>
             <span class="sk-l"></span>
             <span class="sk-n">
-              <i style="width: 3.5rem"></i>
-              <i style="width: 7.125rem"></i>
-              <i style="width: 3.8rem"></i>
-              <i style="width: 3.5rem"></i>
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
             </span>
           </div>
         </div>

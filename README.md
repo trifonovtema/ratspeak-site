@@ -213,6 +213,11 @@ fallback for the rest. It holds no releases (`/firmware/` and `/files/` are
 404 inside): the host's nginx serves those. Bind it to 127.0.0.1 only; the
 host's nginx terminates TLS.
 
+The CSP allows one inline script, `index.html`'s language pick for the
+first paint, by its sha256 in both `docker/security-headers.inc` and the
+Ansible `site.conf.j2`. After changing that script, put its new hash in
+both (`config/csp.test.ts` fails until they match and prints it).
+
 ## Deploy
 
 The site runs on tema-slalom's server under its own domain. tema-slalom's
