@@ -132,7 +132,7 @@ export const BoardToolsPanel = () => {
             <CardTitle>{t("tools.hash.title")}</CardTitle>
             <CardDescription>{t("tools.hash.text")}</CardDescription>
           </CardHeader>
-          <CardFooter className="flex-col items-stretch">
+          <CardFooter layout="stretch">
             <Button
               variant="outline"
               onClick={() => void run("hash")}
@@ -162,7 +162,7 @@ export const BoardToolsPanel = () => {
               ))}
             </dl>
           </CardContent>
-          <CardFooter className="flex-col items-stretch">
+          <CardFooter layout="stretch">
             <Button
               variant="outline"
               onClick={() => void run("radio")}

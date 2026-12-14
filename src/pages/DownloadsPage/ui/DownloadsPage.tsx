@@ -69,7 +69,7 @@ const AppCard = ({
       <CardContent className="flex flex-col gap-3 text-sm">
         {children}
       </CardContent>
-      <CardFooter className="flex-col items-start">
+      <CardFooter layout="column">
         {app ? (
           <>
             <Button asChild>
@@ -185,7 +185,7 @@ const DownloadsPage = () => {
             <CardDescription>{t("downloads.firmware.text")}</CardDescription>
           </CardHeader>
           {manifest?.firmware && (
-            <CardFooter className="flex-col items-start">
+            <CardFooter layout="column">
               <Button variant="outline" asChild>
                 <a href={manifest.firmware.source.url} download>
                   <DownloadIcon aria-hidden />

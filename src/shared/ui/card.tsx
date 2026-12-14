@@ -1,4 +1,5 @@
 import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/shared/lib/utils.ts";
 
@@ -55,11 +56,29 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
+const cardFooterVariants = cva("flex flex-wrap gap-3 px-5", {
+  variants: {
+    /** row: side by side; column: stacked at the start; stretch: stacked, full width. */
+    layout: {
+      row: "items-center",
+      column: "flex-col items-start",
+      stretch: "flex-col items-stretch",
+    },
+  },
+  defaultVariants: {
+    layout: "row",
+  },
+});
+
+function CardFooter({
+  className,
+  layout,
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof cardFooterVariants>) {
   return (
     <div
       data-slot="card-footer"
-      className={cn("flex flex-wrap items-center gap-3 px-5", className)}
+      className={cn(cardFooterVariants({ layout }), className)}
       {...props}
     />
   );
