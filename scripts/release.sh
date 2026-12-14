@@ -22,7 +22,8 @@
 #                    no check for local changes)
 #   APK              Android package   ($RATSPEAK_ROOT/dist/Tema-Ratspeak-<1.1.1-tema.1>.apk,
 #                                       else the debug APK)
-#   MAC_APP          macOS app bundle  (release bundle, else the debug bundle)
+#   MAC_APP          macOS app bundle  (dist/release/ of APP_DIR, else dist/debug/;
+#                                       older checkouts: src-tauri/target/<profile>/bundle/macos/)
 #   WORKTREE         checkout of the firmware branch       (release/firmware-worktree)
 #
 # Output:
@@ -198,11 +199,16 @@ fi
 
 MAC_VARIANT=release
 if [[ -z ${MAC_APP:-} ]]; then
-  MAC_APP="$APP_DIR/src-tauri/target/release/bundle/macos/Tema Ratspeak.app"
-  if [[ ! -d $MAC_APP ]]; then
-    MAC_APP="$APP_DIR/src-tauri/target/debug/bundle/macos/Tema Ratspeak.app"
-    MAC_VARIANT=debug
-  fi
+  # fork/mac-build.sh leaves the app in dist/<profile>/ of the checkout (the
+  # Cargo build folder may be shared by several checkouts); older checkouts
+  # left it in src-tauri/target/<profile>/bundle/macos/.
+  for MAC_APP in \
+    "$APP_DIR/dist/release/Tema Ratspeak.app" \
+    "$APP_DIR/src-tauri/target/release/bundle/macos/Tema Ratspeak.app" \
+    "$APP_DIR/dist/debug/Tema Ratspeak.app" \
+    "$APP_DIR/src-tauri/target/debug/bundle/macos/Tema Ratspeak.app"; do
+    [[ -d $MAC_APP ]] && break
+  done
 fi
 [[ $MAC_APP == */debug/* ]] && MAC_VARIANT=debug
 MAC_NAME=Tema-Ratspeak-$APP_FORK_VERSION-macos.zip
