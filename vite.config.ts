@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { preloadLocalesPlugin } from "./config/preloadLocalesPlugin.ts";
 import { releasesPlugin } from "./config/releasesPlugin.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     releasesPlugin(__dirname),
+    preloadLocalesPlugin(),
   ],
   resolve: {
     alias: {

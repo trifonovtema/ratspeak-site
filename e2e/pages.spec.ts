@@ -33,25 +33,35 @@ test("switches to Russian and remembers it", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Downloads" })).toBeVisible();
 });
 
-test("loads only the language it shows, the other on a switch", async ({
+test("fetches the dictionaries alongside the main chunk, not after it", async ({
   page,
 }) => {
-  const scripts: string[] = [];
+  const requested: string[] = [];
   page.on("request", (request) => {
     if (request.resourceType() === "script")
-      scripts.push(new URL(request.url()).pathname);
+      requested.push(new URL(request.url()).pathname);
   });
-  const loaded = (language: string) =>
-    scripts.some((path) =>
+  const fetched = (language: string) =>
+    requested.filter((path) =>
       new RegExp(`/assets/${language}-[\\w-]+\\.js$`).test(path),
-    );
-  await page.goto("/");
+    ).length;
+  // The main chunk is held until both dictionaries have been asked for:
+  // only the preload links in index.html can ask for them that early.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await expect.poll(() => fetched("en") + fetched("ru")).toBe(2);
+  release();
   await expect(page.getByRole("link", { name: "Downloads" })).toBeVisible();
-  expect(loaded("en")).toBe(true);
-  expect(loaded("ru")).toBe(false);
+  // The switch runs the preloaded dictionary: nothing is fetched again.
   await page.getByRole("button", { name: "ru", exact: true }).click();
   await expect(page.getByRole("link", { name: "Загрузки" })).toBeVisible();
-  expect(loaded("ru")).toBe(true);
+  expect(fetched("en")).toBe(1);
+  expect(fetched("ru")).toBe(1);
 });
 
 test.describe("in a Russian browser", () => {
