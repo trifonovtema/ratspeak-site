@@ -33,6 +33,27 @@ test("switches to Russian and remembers it", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Downloads" })).toBeVisible();
 });
 
+test("loads only the language it shows, the other on a switch", async ({
+  page,
+}) => {
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script")
+      scripts.push(new URL(request.url()).pathname);
+  });
+  const loaded = (language: string) =>
+    scripts.some((path) =>
+      new RegExp(`/assets/${language}-[\\w-]+\\.js$`).test(path),
+    );
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Downloads" })).toBeVisible();
+  expect(loaded("en")).toBe(true);
+  expect(loaded("ru")).toBe(false);
+  await page.getByRole("button", { name: "ru", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Загрузки" })).toBeVisible();
+  expect(loaded("ru")).toBe(true);
+});
+
 test.describe("in a Russian browser", () => {
   test.use({ locale: "ru-RU" });
   test("opens in Russian", async ({ page }) => {

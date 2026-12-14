@@ -6,8 +6,8 @@ import {
   EraserIcon,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 
+import { useTranslation } from "@/shared/config/i18n";
 import {
   BOARD_LOG_ID,
   formatLogText,

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 
+import { useTranslation } from "@/shared/config/i18n";
 import { formatRadio } from "@/shared/lib/format.ts";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";
 import { Badge } from "@/shared/ui/badge.tsx";
@@ -48,7 +48,7 @@ export const BoardCard = ({
   probe: BoardProbe;
   release: ReleaseBuild;
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t, language } = useTranslation();
 
   if (!probe.answered) {
     return (
@@ -141,7 +141,7 @@ export const BoardCard = ({
             ? t("board.unknown")
             : !radioSet
               ? t("board.radioNotSet")
-              : t("board.radioValues", formatRadio(radio, i18n.language))}
+              : t("board.radioValues", formatRadio(radio, language))}
           {radioSet && sameRadio(radio, STANDARD_RADIO) && (
             <Badge variant="secondary" className="ml-2">
               {t("board.radioStandard")}

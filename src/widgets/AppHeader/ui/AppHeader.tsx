@@ -1,8 +1,8 @@
 import { RadioTowerIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router-dom";
 
 import { LanguageSwitcher } from "@/features/SwitchLanguage";
+import { useTranslation } from "@/shared/config/i18n";
 import { AppRoutes, RoutePaths } from "@/shared/config/routes.ts";
 import { cn } from "@/shared/lib/utils.ts";
 

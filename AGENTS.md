@@ -7,7 +7,8 @@ deployed.
 ## What this repository is
 
 - A public static site (Vite, React 19, TypeScript, Tailwind 4,
-  shadcn/Radix, react-router, i18next) on the same stack as
+  shadcn/Radix, react-router, a small in-house i18n in
+  `src/shared/config/i18n`) on the same stack as
   `../../tema-slalom/front/tema-slalom`. No backend.
 - `main` holds the site. The orphan branch `firmware` (firmware images,
   manifests, `latest.json`) and the GitHub Releases (APK, macOS zip,

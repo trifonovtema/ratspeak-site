@@ -1,6 +1,6 @@
 import { CheckIcon, CircleIcon, LoaderCircleIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
 
+import { useTranslation } from "@/shared/config/i18n";
 import { formatOffset } from "@/shared/lib/format.ts";
 import { cn } from "@/shared/lib/utils.ts";
 import { Progress } from "@/shared/ui/progress.tsx";

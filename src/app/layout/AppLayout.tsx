@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router-dom";
 
 import { AppFooter } from "@/widgets/AppFooter";
 import { AppHeader } from "@/widgets/AppHeader";
+import { useTranslation } from "@/shared/config/i18n";
 
 import { LeaveGuard } from "./LeaveGuard.tsx";
 

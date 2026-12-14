@@ -1,6 +1,5 @@
-import { useTranslation } from "react-i18next";
-
 import { STANDARD_RADIO, type BoardErrorCode } from "@/entities/RnodeBoard";
+import { useTranslation } from "@/shared/config/i18n";
 import { formatRadio } from "@/shared/lib/format.ts";
 import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";
 import { Button } from "@/shared/ui/button.tsx";
@@ -69,9 +68,9 @@ const ToolResult = ({
 };
 
 export const BoardToolsPanel = () => {
-  const { t, i18n } = useTranslation();
+  const { t, language } = useTranslation();
   const { state, blocked, connected, silent, run } = useBoardTool();
-  const radio = formatRadio(STANDARD_RADIO, i18n.language);
+  const radio = formatRadio(STANDARD_RADIO, language);
   const busy = state.status === "busy";
   const disabled = busy || blocked || !connected || silent;
   const radioRows = [

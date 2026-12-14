@@ -1,6 +1,5 @@
-import { useTranslation } from "react-i18next";
-
 import { FlashWizard } from "@/widgets/FlashWizard";
+import { useTranslation } from "@/shared/config/i18n";
 import { useDocumentTitle } from "@/shared/lib/hooks/useDocumentTitle.ts";
 import { PageHeader } from "@/shared/ui/PageHeader.tsx";
 

@@ -1,6 +1,6 @@
 import { LoaderCircleIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
 
+import { useTranslation } from "@/shared/config/i18n";
 import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";
 
 import type { ReleaseState } from "../model/useRelease.ts";

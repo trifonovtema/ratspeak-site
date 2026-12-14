@@ -1,5 +1,4 @@
 import { MonitorSmartphoneIcon, UsbIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
 
 import { BoardLogPanel } from "@/features/BoardLog";
 import { BoardToolsPanel } from "@/features/BoardTools";
@@ -7,6 +6,7 @@ import { ConnectStep } from "@/features/ConnectBoard";
 import { FlashPanel } from "@/features/FlashFirmware";
 import { ReleaseStatus, useRelease } from "@/entities/Release";
 import { BoardConnectionProvider } from "@/entities/RnodeBoard";
+import { useTranslation } from "@/shared/config/i18n";
 import { getFlashSupport } from "@/shared/lib/browser";
 import { useDevices } from "@/shared/lib/device";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";

@@ -1,11 +1,11 @@
 import { PlugIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
 
 import {
   BoardCard,
   useBoardConnection,
   type ReleaseBuild,
 } from "@/entities/RnodeBoard";
+import { useTranslation } from "@/shared/config/i18n";
 import { useBusy } from "@/shared/lib/busy";
 import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";
 import { Button } from "@/shared/ui/button.tsx";

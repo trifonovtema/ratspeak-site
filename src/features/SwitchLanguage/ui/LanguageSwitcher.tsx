@@ -1,16 +1,19 @@
-import { useTranslation } from "react-i18next";
-
-import { LANGUAGES, saveLanguage, type Language } from "@/shared/config/i18n";
+import {
+  changeLanguage,
+  LANGUAGES,
+  saveLanguage,
+  useTranslation,
+  type Language,
+} from "@/shared/config/i18n";
 import { cn } from "@/shared/lib/utils.ts";
 
 /** Two-button toggle; the choice is remembered on this device. */
 export const LanguageSwitcher = () => {
-  const { t, i18n } = useTranslation();
-  const current = i18n.resolvedLanguage as Language;
+  const { t, language: current } = useTranslation();
 
   const choose = (language: Language) => {
     saveLanguage(language);
-    void i18n.changeLanguage(language);
+    void changeLanguage(language);
   };
 
   return (

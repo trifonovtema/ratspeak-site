@@ -1,6 +1,6 @@
 import { CircleCheckIcon, CircleXIcon, ScrollTextIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
 
+import { useTranslation } from "@/shared/config/i18n";
 import { BOARD_LOG_ID, useBoardLog } from "@/shared/lib/boardLog";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";
 import { Button } from "@/shared/ui/button.tsx";

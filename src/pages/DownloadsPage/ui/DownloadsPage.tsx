@@ -6,7 +6,6 @@ import {
   SmartphoneIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 
 import {
   AssetDetails,
@@ -15,6 +14,7 @@ import {
   type AppPlatform,
   type ReleaseManifest,
 } from "@/entities/Release";
+import { useTranslation } from "@/shared/config/i18n";
 import { formatDate } from "@/shared/lib/format.ts";
 import { useDocumentTitle } from "@/shared/lib/hooks/useDocumentTitle.ts";
 import { Badge } from "@/shared/ui/badge.tsx";
@@ -93,7 +93,7 @@ const AppCard = ({
 };
 
 const DownloadsPage = () => {
-  const { t, i18n } = useTranslation();
+  const { t, language } = useTranslation();
   useDocumentTitle(t("downloads.title"), t("app.name"));
   const release = useRelease();
   const manifest = release.status === "ready" ? release.manifest : null;
@@ -115,7 +115,7 @@ const DownloadsPage = () => {
               </span>
             )}
             {t("common.released", {
-              date: formatDate(manifest.date, i18n.language),
+              date: formatDate(manifest.date, language),
             })}
           </p>
         )}

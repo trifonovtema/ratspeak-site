@@ -1,6 +1,6 @@
 import { TriangleAlertIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
 
+import { useTranslation } from "@/shared/config/i18n";
 import { Badge } from "@/shared/ui/badge.tsx";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group.tsx";
 

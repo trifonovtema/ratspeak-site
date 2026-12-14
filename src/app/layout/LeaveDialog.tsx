@@ -1,5 +1,4 @@
-import { useTranslation } from "react-i18next";
-
+import { useTranslation } from "@/shared/config/i18n";
 import {
   AlertDialog,
   AlertDialogAction,

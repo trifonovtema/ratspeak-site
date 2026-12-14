@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 
 import type { FirmwareRelease } from "@/entities/Release";
 import { useBoardConnection, type BoardProbe } from "@/entities/RnodeBoard";
+import { useTranslation } from "@/shared/config/i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert.tsx";
 import {
   AlertDialog,

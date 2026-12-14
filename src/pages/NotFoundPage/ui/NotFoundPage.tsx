@@ -1,6 +1,6 @@
-import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
+import { useTranslation } from "@/shared/config/i18n";
 import { AppRoutes, RoutePaths } from "@/shared/config/routes.ts";
 import { useDocumentTitle } from "@/shared/lib/hooks/useDocumentTitle.ts";
 import { Button } from "@/shared/ui/button.tsx";

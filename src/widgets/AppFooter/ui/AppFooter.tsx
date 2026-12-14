@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "@/shared/config/i18n";
 
 export const AppFooter = () => {
   const { t } = useTranslation();
