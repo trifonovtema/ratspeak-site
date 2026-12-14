@@ -115,3 +115,33 @@ test("a refused port picker is explained, not swallowed", async ({ page }) => {
   ).toBeDisabled();
   expect((await boardState(page)).portOpen).toBe(false);
 });
+
+test("without the dialog's chunk the browser's confirm still asks", async ({
+  page,
+}) => {
+  // A deploy replaced the site's files while the tab was open.
+  await page.route(/\/assets\/LeaveDialog-[\w-]+\.js$/, (route) =>
+    route.abort(),
+  );
+  await useBoard(page, { usbReturnMs: 600_000 });
+  await startFlash(page, "update");
+  await expect(page.getByTestId("flash-port-again")).toBeVisible();
+
+  const answers = [false, true];
+  const questions: string[] = [];
+  page.on("dialog", (dialog) => {
+    questions.push(`${dialog.type()}: ${dialog.message()}`);
+    void (answers.shift() ? dialog.accept() : dialog.dismiss());
+  });
+  await nav(page).getByRole("link", { name: "Downloads" }).click();
+  await expect.poll(() => questions.length).toBe(1);
+  expect(questions[0]).toMatch(
+    /^confirm: Leave while the site is working with the board\?/,
+  );
+  await expect(page).toHaveURL(/\/flash$/);
+  await expect(page.getByTestId("flash-port-again")).toBeVisible();
+
+  await nav(page).getByRole("link", { name: "Downloads" }).click();
+  await expect(page).toHaveURL(/\/downloads$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Downloads");
+});

@@ -14,15 +14,13 @@ import {
  * The "leave anyway?" question of LeaveGuard. A chunk of its own with the
  * Radix dialog: only a page that works with the board needs it.
  */
-const LeaveDialog = ({
-  open,
-  onStay,
-  onLeave,
-}: {
+export interface LeaveQuestionProps {
   open: boolean;
   onStay: () => void;
   onLeave: () => void;
-}) => {
+}
+
+const LeaveDialog = ({ open, onStay, onLeave }: LeaveQuestionProps) => {
   const { t } = useTranslation();
   return (
     <AlertDialog

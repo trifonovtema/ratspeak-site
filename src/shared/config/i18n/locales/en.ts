@@ -2,6 +2,11 @@ export const en = {
   app: {
     name: "Ratspeak LoRa",
     skipToContent: "Skip to content",
+    pageFailed: {
+      title: "This page could not be shown",
+      text: "The site may have been updated, or the connection dropped. Reload the page to try again.",
+      reload: "Reload the page",
+    },
     leave: {
       title: "Leave while the site is working with the board?",
       text: "The site is working with the board: connecting to it, flashing it or changing its settings. Leaving now stops that halfway; in the middle of a flash the board will not work until it is flashed again. Stay until it finishes.",

@@ -195,6 +195,26 @@ test("the current page stays on screen until the next one has loaded", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Help");
 });
 
+test("a page whose code will not load says so, and the site goes on", async ({
+  page,
+}) => {
+  await page.route(/\/assets\/HelpPage-[\w-]+\.js$/, (route) => route.abort());
+  await page.goto("/help");
+  const failed = page.getByTestId("page-failed");
+  await expect(failed).toContainText("This page could not be shown");
+  await expect(
+    failed.getByRole("button", { name: "Reload the page" }),
+  ).toBeVisible();
+  await expect(page).toHaveTitle(
+    "This page could not be shown · Ratspeak LoRa",
+  );
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Messages over LoRa radio",
+  );
+});
+
 test("an address with a trailing slash shows its page", async ({ page }) => {
   await page.goto("/downloads/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Downloads");
