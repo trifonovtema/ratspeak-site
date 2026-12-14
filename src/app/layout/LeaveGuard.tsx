@@ -1,18 +1,10 @@
-import { useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { useBlocker } from "react-router-dom";
 
 import { useBusy } from "@/shared/lib/busy";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/shared/ui/alert-dialog.tsx";
+
+// Loaded once the site works with the board: only then can it be needed.
+const LeaveDialog = lazy(() => import("./LeaveDialog.tsx"));
 
 /**
  * While the site works with the board (Connect asking it, a flash or a
@@ -22,7 +14,6 @@ import {
  * board half-flashed.
  */
 export const LeaveGuard = () => {
-  const { t } = useTranslation();
   const { job } = useBusy();
   const busy = job !== null;
   // Closing the dialog also fires onOpenChange: it must not undo "Leave anyway".
@@ -49,32 +40,20 @@ export const LeaveGuard = () => {
     if (!busy && blocker.state === "blocked") blocker.proceed();
   }, [busy, blocker]);
 
+  if (!busy && blocker.state === "unblocked") return null;
   return (
-    <AlertDialog
-      open={blocker.state === "blocked"}
-      onOpenChange={(open) => {
-        if (!open && blocker.state === "blocked" && !leaving.current)
-          blocker.reset();
-      }}
-    >
-      <AlertDialogContent data-testid="leave-guard">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("app.leave.title")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("app.leave.text")}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("app.leave.stay")}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              if (blocker.state !== "blocked") return;
-              leaving.current = true;
-              blocker.proceed();
-            }}
-          >
-            {t("app.leave.leave")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <Suspense fallback={null}>
+      <LeaveDialog
+        open={blocker.state === "blocked"}
+        onStay={() => {
+          if (blocker.state === "blocked" && !leaving.current) blocker.reset();
+        }}
+        onLeave={() => {
+          if (blocker.state !== "blocked") return;
+          leaving.current = true;
+          blocker.proceed();
+        }}
+      />
+    </Suspense>
   );
 };
