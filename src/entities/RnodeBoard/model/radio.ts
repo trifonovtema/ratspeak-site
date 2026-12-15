@@ -29,13 +29,21 @@ export const STANDARD_RADIO: RadioSettings = {
   txPowerDbm: 14,
 };
 
-/** RNS's own limits, as rnode_kiss.py checks them. */
+/**
+ * TX power the Heltec V4 takes, in dBm: its PA tops out at PA_MAX_OUTPUT,
+ * 28 (Boards.h), and the firmware lowers anything above that to it. Below
+ * its floor (2-4 dBm, depending on the PA fitted) it raises the value.
+ */
+export const TX_POWER_MIN_DBM = 0;
+export const TX_POWER_MAX_DBM = 28;
+
+/** RNS's own limits, as rnode_kiss.py checks them, and the V4's TX power. */
 const LIMITS: Record<keyof RadioSettings, [number, number]> = {
   frequencyHz: [137_000_000, 3_000_000_000],
   bandwidthHz: [7_800, 1_625_000],
   spreadingFactor: [5, 12],
   codingRate: [5, 8],
-  txPowerDbm: [0, 37],
+  txPowerDbm: [TX_POWER_MIN_DBM, TX_POWER_MAX_DBM],
 };
 
 /** Names of the settings outside their limits; empty when all are fine. */

@@ -15,6 +15,7 @@ import {
 import { applyBoardSettings, BoardSession } from "./boardSession.ts";
 import {
   boardSettingsProblems,
+  changedSettings,
   displayTimeoutSeconds,
   parseBoardSettings,
   planBoardSettings,
@@ -22,9 +23,13 @@ import {
   type BoardSettingsChange,
 } from "./boardSettings.ts";
 import {
+  CMD_BT_CTRL,
+  CMD_DETECT,
   CMD_DIS_IA,
   CMD_DISP_INT,
   CMD_DISP_ROT,
+  CMD_RESET,
+  CMD_WIFI_CHN,
   CMD_WIFI_MODE,
   CMD_WIFI_PSK,
   CMD_WIFI_SSID,
@@ -69,7 +74,8 @@ describe("parseBoardSettings", () => {
     const { rom, config } = erased();
     expect(parseBoardSettings(rom, config)).toEqual({
       displayBrightness: 255,
-      displayTimeout: 15,
+      // display_blanking_enabled starts false: no stored timeout, no blanking.
+      displayTimeout: 0,
       displayRotation: null,
       bluetooth: false,
       interferenceAvoidance: false,
@@ -103,6 +109,12 @@ describe("parseBoardSettings", () => {
       wifiSsid: "Мой дом",
       wifiPasswordSet: true,
     });
+  });
+
+  it("reads channel 14, which the board's menu offers", () => {
+    const { rom, config } = erased();
+    rom[0xbb] = 14;
+    expect(parseBoardSettings(rom, config)?.wifiChannel).toBe(14);
   });
 
   it("gives up on dumps too short to hold the settings", () => {
@@ -167,6 +179,40 @@ describe("planBoardSettings", () => {
   });
 });
 
+describe("changedSettings", () => {
+  const { rom, config } = erased();
+  const opened = parseBoardSettings(rom, config)!;
+
+  it("sends only what the user changed, never the fields left alone", () => {
+    // The board changed meanwhile (its menu, or pairing): brightness and
+    // Bluetooth now differ from what the form was opened with.
+    const now: BoardSettings = {
+      ...opened,
+      displayBrightness: 40,
+      bluetooth: true,
+    };
+    const merged = changedSettings(
+      opened,
+      asChange(opened, { wifiChannel: 6 }),
+      now,
+    );
+    expect(merged).toEqual(asChange(now, { wifiChannel: 6 }));
+    expect(
+      planBoardSettings(now, merged).live.map(([command]) => command),
+    ).toEqual([CMD_WIFI_CHN, CMD_WIFI_MODE]);
+  });
+
+  it("sends nothing for an edit the board already has", () => {
+    const now: BoardSettings = { ...opened, bluetooth: true };
+    expect(
+      planBoardSettings(
+        now,
+        changedSettings(opened, asChange(opened, { bluetooth: true }), now),
+      ),
+    ).toEqual({ live: [], restarting: [] });
+  });
+});
+
 describe("boardSettingsProblems", () => {
   const { rom, config } = erased();
   const current = parseBoardSettings(rom, config)!;
@@ -186,6 +232,15 @@ describe("boardSettingsProblems", () => {
     expect(
       boardSettingsProblems(asChange(current, { wifiSsid: "ж".repeat(16) })),
     ).toEqual([]);
+  });
+
+  it("takes channels 1-14, as the board's menu does", () => {
+    expect(
+      boardSettingsProblems(asChange(current, { wifiChannel: 14 })),
+    ).toEqual([]);
+    expect(
+      boardSettingsProblems(asChange(current, { wifiChannel: 15 })),
+    ).toEqual(["wifiChannel"]);
   });
 
   it("takes an empty password as an open network", () => {
@@ -222,12 +277,48 @@ describe("board settings on a board", () => {
     expect(result.restarts).toBe(2);
     expect(board.bootCount).toBe(2);
     expect(board.wifiStarts).toBe(1);
+    // The board answered DETECT after the live settings, before the first
+    // one that restarts it.
+    const commands = board.received.map(({ command }) => command);
+    const rotation = commands.indexOf(CMD_DISP_ROT);
+    expect(commands.lastIndexOf(CMD_WIFI_MODE)).toBeLessThan(rotation);
+    expect(
+      commands.slice(commands.lastIndexOf(CMD_WIFI_MODE), rotation),
+    ).toContain(CMD_DETECT);
     expect(result.settings).toMatchObject({
       displayBrightness: 64,
       displayRotation: 3,
       wifiSsid: "ratspeak-board",
       wifiPasswordSet: true,
     });
+    await session.close();
+  });
+
+  it("restarts the board itself when a first rotation of 0 does not", async () => {
+    const { board, session } = setup();
+    await session.connect();
+    const before = (await readBoardSettings(session.link, {
+      timeScale: TIME_SCALE,
+    }))!;
+    expect(before.displayRotation).toBeNull();
+    const result = await applyBoardSettings(
+      session,
+      before,
+      asChange(before, { displayRotation: 0, bluetooth: true }),
+    );
+    expect(result.notKept).toEqual([]);
+    expect(result.settings.displayRotation).toBe(0);
+    expect(result.restarts).toBe(1);
+    expect(board.bootCount).toBe(1);
+    // drot_conf_save() kept quiet (a never-set rotation counts as 0): the
+    // restart was the site's CMD_RESET.
+    const commands = board.received.map(({ command }) => command);
+    expect(commands.indexOf(CMD_BT_CTRL)).toBeLessThan(
+      commands.indexOf(CMD_DISP_ROT),
+    );
+    expect(commands.indexOf(CMD_RESET)).toBeGreaterThan(
+      commands.indexOf(CMD_DISP_ROT),
+    );
     await session.close();
   });
 

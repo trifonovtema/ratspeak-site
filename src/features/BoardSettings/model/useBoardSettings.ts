@@ -5,6 +5,7 @@ import {
   applyRadioSettings,
   BoardError,
   BoardSession,
+  changedSettings,
   readBoardSettings,
   startBluetoothPairing,
   unpairBluetooth,
@@ -37,6 +38,17 @@ export type SettingsState =
       detail: string;
     };
 
+interface SettingsStamp {
+  boardId: number;
+  handovers: number;
+}
+
+const sameStamp = (a: SettingsStamp | null, b: SettingsStamp | null) =>
+  a !== null &&
+  b !== null &&
+  a.boardId === b.boardId &&
+  a.handovers === b.handovers;
+
 /** The name this feature holds the board under (shared/lib/busy). */
 export const BOARD_SETTINGS_JOB = "board-settings";
 
@@ -62,38 +74,62 @@ export const useBoardSettings = () => {
   const log = useBoardLog();
   const [state, setState] = useState<SettingsState>({ status: "idle" });
   const [settings, setSettings] = useState<BoardSettings | null>(null);
-  const [settingsOf, setSettingsOf] = useState<number | null>(null);
+  /** Which board the settings are from, as of which handover of its port. */
+  const [settingsOf, setSettingsOf] = useState<SettingsStamp | null>(null);
+  /** Changes with every read and save: the form starts over from them. */
+  const [loaded, setLoaded] = useState(0);
   const blocked = job !== null && state.status !== "busy";
 
   const connected = connection.state.status === "connected";
   const silent =
     connection.state.status === "connected" && !connection.state.probe.answered;
-  const boardId =
+  const stamp: SettingsStamp | null =
     connection.state.status === "connected" ||
     connection.state.status === "inUse" ||
     connection.state.status === "connecting"
-      ? connection.state.boardId
+      ? {
+          boardId: connection.state.boardId,
+          handovers: connection.state.handovers,
+        }
       : null;
   const radio =
     connection.state.status === "connected" ||
     connection.state.status === "inUse"
       ? (connection.state.probe?.radio ?? null)
       : null;
-  /** Settings read from another board (or none read yet) are not shown. */
+  /**
+   * Settings read from another board, or before another job (a flash, a
+   * board tool) had the port, are not shown; nor before any read. While
+   * this feature's own job runs, its handover may show up before or after
+   * the stamp moves on with it (see run()).
+   */
   const current =
-    settingsOf !== null && settingsOf === boardId ? settings : null;
+    settingsOf !== null &&
+    stamp !== null &&
+    settingsOf.boardId === stamp.boardId &&
+    (job === BOARD_SETTINGS_JOB || settingsOf.handovers === stamp.handovers)
+      ? settings
+      : null;
 
   const run = async (
     action: SettingsAction,
-    work: (session: BoardSession) => Promise<void>,
+    work: (session: BoardSession, mine: SettingsStamp) => Promise<void>,
   ) => {
-    if (!connected || silent) return;
+    if (!connected || silent || !stamp) return;
     const release = claim(BOARD_SETTINGS_JOB);
     if (!release) return;
-    const id = boardId;
+    const before = stamp;
+    // claim() keeps every other job out, so this job's takePort() is the
+    // next handover; it leaves the settings shown as they are (stale ones
+    // go).
+    const mine = { ...before, handovers: before.handovers + 1 };
+    setSettingsOf((previous) => (sameStamp(previous, before) ? mine : null));
     try {
       const port = await connection.takePort();
-      if (!port) return;
+      if (!port) {
+        setSettingsOf((previous) => (previous === mine ? before : previous));
+        return;
+      }
       setState({ status: "busy", action });
       log.line(ACTION_LINES[action]);
       const session = new BoardSession({
@@ -104,8 +140,7 @@ export const useBoardSettings = () => {
       });
       try {
         await session.connect();
-        await work(session);
-        setSettingsOf(id);
+        await work(session, mine);
       } catch (error) {
         const code = error instanceof BoardError ? error.code : "unknown";
         log.error(`Board settings failed (${code}): ${errorMessage(error)}`);
@@ -126,22 +161,35 @@ export const useBoardSettings = () => {
 
   const options = { timeScale: devices.timeScale };
 
+  const show = (read: BoardSettings, mine: SettingsStamp) => {
+    setSettings(read);
+    setSettingsOf(mine);
+    setLoaded((count) => count + 1);
+  };
+
   const read = () =>
-    run("read", async (session) => {
+    run("read", async (session, mine) => {
       const read = await readBoardSettings(session.link, options);
       if (!read) throw new BoardError("board-silent", "no settings reply");
-      setSettings(read);
+      show(read, mine);
       log.line("Read the board's settings");
       setState({ status: "read" });
     });
 
-  const save = (change: BoardSettingsChange) =>
-    run("save", async (session) => {
+  /** `change` is the whole form; only what the user changed in it is sent. */
+  const save = (change: BoardSettingsChange) => {
+    const baseline = current;
+    if (!baseline) return Promise.resolve();
+    return run("save", async (session, mine) => {
       // Compared with what the board has now, not with an older read.
       const now = await readBoardSettings(session.link, options);
       if (!now) throw new BoardError("board-silent", "no settings reply");
-      const result = await applyBoardSettings(session, now, change);
-      setSettings(result.settings);
+      const result = await applyBoardSettings(
+        session,
+        now,
+        changedSettings(baseline, change, now),
+      );
+      show(result.settings, mine);
       if (result.notKept.length > 0)
         log.error(`The board did not keep: ${result.notKept.join(", ")}`);
       else log.line(`Saved the settings (${result.restarts} restart(s))`);
@@ -151,6 +199,7 @@ export const useBoardSettings = () => {
         restarts: result.restarts,
       });
     });
+  };
 
   const saveRadio = (wanted: RadioSettings) =>
     run("radio", async (session) => {
@@ -172,7 +221,10 @@ export const useBoardSettings = () => {
           ? "Pairing started; the board sent its PIN"
           : "Pairing started; no PIN frame (it is on the board's screen)",
       );
-      if (settings) setSettings({ ...settings, bluetooth: true });
+      // Pairing switches Bluetooth on; the form keeps the user's edits.
+      setSettings((previous) =>
+        previous ? { ...previous, bluetooth: true } : previous,
+      );
       setState({ status: "paired", pin });
     });
 
@@ -186,6 +238,7 @@ export const useBoardSettings = () => {
   return {
     state,
     settings: current,
+    formKey: loaded,
     radio,
     blocked,
     connected,

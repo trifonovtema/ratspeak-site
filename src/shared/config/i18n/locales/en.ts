@@ -335,7 +335,7 @@ export const en = {
       "The board did not keep: {{names}}. Read the settings again and try once more; if it repeats, the firmware may be too old for it.",
     restartHint: "Changing this restarts the board.",
     menuOnly:
-      "URNS, Transport, the messenger name, GNSS and the time zone are still set only in the board's menu: the firmware cannot change them over USB yet.",
+      "URNS, Transport, the messenger name, GNSS and the time zone are still set only in the board's menu: the site cannot change them yet.",
     display: {
       title: "Screen",
       brightness: "Brightness: {{value}}%",
@@ -344,7 +344,7 @@ export const en = {
       seconds: "{{value}} s",
       minutes: "{{value}} min",
       rotation: "Rotation",
-      rotationDefault: "Board default",
+      rotationDefault: "Board default ({{value}}°)",
       degrees: "{{value}}°",
     },
     bluetooth: {
@@ -401,13 +401,13 @@ export const en = {
       brightness: "Brightness must be 0-255.",
       timeout: "Pick a timeout from the list.",
       rotation: "Pick a rotation from the list.",
-      wifiChannel: "The channel must be 1-13.",
+      wifiChannel: "The channel must be 1-14.",
       wifiSsidLong: "At most 32 bytes.",
       wifiSsidMissing: "Enter the name of the network to join.",
       wifiPasswordShort: "At least 8 characters, or leave it empty.",
       wifiPasswordLong: "At most 32 bytes.",
       frequency: "A frequency between 137 and 3000 MHz.",
-      power: "From 0 to 37 dBm.",
+      power: "From {{min}} to {{max}} dBm.",
     },
     names: {
       displayBrightness: "brightness",
@@ -528,7 +528,7 @@ export const en = {
       },
       settings: {
         q: "How do I change the board's settings without its button?",
-        a: "On the Flash page: connect the board (step 1), then under “Board settings” press “Read settings”, change what you need and save. The screen, Bluetooth (including pairing), WiFi, interference avoidance and the radio are there. URNS, Transport, the messenger name, GNSS and the time zone are still only in the board's menu.",
+        a: "On the Flash page: connect the board (step 1), then under “Board settings” press “Read settings”, change what you need and save. The screen, Bluetooth (including pairing), WiFi, interference avoidance and the radio are there. URNS, Transport, the messenger name, GNSS and the time zone are still only in the board's menu: the site cannot change them yet.",
       },
       wifi: {
         q: "Can I set the board up over its WiFi?",

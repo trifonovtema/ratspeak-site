@@ -30,16 +30,27 @@ export type BoardConnectionState =
   /** No board chosen (or it was let go). */
   | { status: "idle"; note?: "unplugged" | "notBack" }
   /** Opening the port or asking the board; `boardId` as in "connected". */
-  | { status: "connecting"; boardId: number }
+  | { status: "connecting"; boardId: number; handovers: number }
   /**
    * The port is open in normal mode and the board was asked about itself.
    * `boardId` changes when the user connects or checks again, not when a
    * flash or a tool hands the board back: choices made for this board hold
-   * across the job.
+   * across the job. `handovers` counts the jobs that took the port
+   * (takePort()): what was read from the board before one may be stale.
    */
-  | { status: "connected"; probe: BoardProbe; boardId: number }
+  | {
+      status: "connected";
+      probe: BoardProbe;
+      boardId: number;
+      handovers: number;
+    }
   /** A flash or a board tool has the port; `probe` is from before. */
-  | { status: "inUse"; probe: BoardProbe | null; boardId: number }
+  | {
+      status: "inUse";
+      probe: BoardProbe | null;
+      boardId: number;
+      handovers: number;
+    }
   | {
       status: "failed";
       code: "portPicker" | "portBusy" | "probeFailed";
@@ -88,6 +99,7 @@ export const BoardConnectionProvider = ({
   const port = useRef<SerialPortLike | null>(null);
   const link = useRef<SerialLink | null>(null);
   const boardId = useRef(0);
+  const handovers = useRef(0);
   const mounted = useRef(true);
   const options = useMemo(
     () => ({ timeScale: devices.timeScale }),
@@ -130,7 +142,11 @@ export const BoardConnectionProvider = ({
    */
   const probe = useCallback(
     async (open: SerialLink, detectMs?: number) => {
-      update({ status: "connecting", boardId: boardId.current });
+      update({
+        status: "connecting",
+        boardId: boardId.current,
+        handovers: handovers.current,
+      });
       log.line(
         "Asking the board about itself: DETECT, FW_VERSION, CMD_FORK_VERSION, BOARD, PLATFORM, HASHES, ROM_READ, radio settings",
       );
@@ -142,6 +158,7 @@ export const BoardConnectionProvider = ({
             status: "connected",
             probe: result,
             boardId: boardId.current,
+            handovers: handovers.current,
           });
         }
       } catch (error) {
@@ -189,7 +206,11 @@ export const BoardConnectionProvider = ({
       port.current = null;
       boardId.current += 1;
       log.line(`Port picked: ${describePort(picked.getInfo())}`);
-      update({ status: "connecting", boardId: boardId.current });
+      update({
+        status: "connecting",
+        boardId: boardId.current,
+        handovers: handovers.current,
+      });
       let open: SerialLink;
       try {
         open = await SerialLink.open(picked);
@@ -239,8 +260,14 @@ export const BoardConnectionProvider = ({
     // No CMD_LEAVE: the job restarts the board (esptool, or the tool
     // itself), and Disconnect says goodbye later.
     await closeLink(false);
+    handovers.current += 1;
     log.line("KISS connection closed; the port is handed over");
-    update({ status: "inUse", probe: before, boardId: boardId.current });
+    update({
+      status: "inUse",
+      probe: before,
+      boardId: boardId.current,
+      handovers: handovers.current,
+    });
     return chosen;
   }, [closeLink, log, state, update]);
 
@@ -251,7 +278,11 @@ export const BoardConnectionProvider = ({
         update({ status: "idle" });
         return;
       }
-      update({ status: "connecting", boardId: boardId.current });
+      update({
+        status: "connecting",
+        boardId: boardId.current,
+        handovers: handovers.current,
+      });
       log.line("Waiting for the board's port to come back");
       // The board may still be restarting: wait for its port, then for
       // the firmware to answer.

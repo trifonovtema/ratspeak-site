@@ -2,11 +2,14 @@ import { useState } from "react";
 
 import {
   boardSettingsProblems,
+  DEFAULT_DISPLAY_ROTATION,
   DISPLAY_TIMEOUT_CODES,
   displayTimeoutSeconds,
   invalidRadioSettings,
   STANDARD_RADIO,
-  WIFI_CHANNEL_MAX,
+  TX_POWER_MAX_DBM,
+  TX_POWER_MIN_DBM,
+  WIFI_CHANNEL_SETTABLE_MAX,
   WIFI_MODES,
   type BoardErrorCode,
   type BoardSettings,
@@ -107,15 +110,19 @@ const SettingsForm = ({
 }) => {
   const { t, language } = useTranslation();
   const { wifiPasswordSet, ...initial } = settings;
-  const [form, setForm] = useState<BoardSettingsChange>({
+  // Only what the user edited; the rest follows `settings` (pairing turns
+  // Bluetooth on there without dropping the edits).
+  const [edits, setEdits] = useState<Partial<BoardSettingsChange>>({});
+  const form: BoardSettingsChange = {
     ...initial,
     wifiPassword: null,
-  });
+    ...edits,
+  };
   const [removePassword, setRemovePassword] = useState(false);
   const set = <K extends keyof BoardSettingsChange>(
     key: K,
     value: BoardSettingsChange[K],
-  ) => setForm((previous) => ({ ...previous, [key]: value }));
+  ) => setEdits((previous) => ({ ...previous, [key]: value }));
 
   const change: BoardSettingsChange = {
     ...form,
@@ -155,6 +162,11 @@ const SettingsForm = ({
         });
   };
   const percent = Math.round((form.displayBrightness / 255) * 100);
+  // CMD_WIFI_CHN stores 1-13; a 14 set in the board's menu stays offered.
+  const channels = Array.from(
+    { length: Math.max(WIFI_CHANNEL_SETTABLE_MAX, settings.wifiChannel) },
+    (_, i) => i + 1,
+  );
 
   return (
     <form
@@ -183,6 +195,7 @@ const SettingsForm = ({
                 step={1}
                 className="accent-brand"
                 value={form.displayBrightness}
+                aria-valuetext={`${percent}%`}
                 disabled={disabled}
                 onChange={(event) =>
                   set("displayBrightness", Number(event.target.value))
@@ -230,7 +243,9 @@ const SettingsForm = ({
               >
                 {settings.displayRotation === null && (
                   <option value="default">
-                    {t("boardSettings.display.rotationDefault")}
+                    {t("boardSettings.display.rotationDefault", {
+                      value: DEFAULT_DISPLAY_ROTATION * 90,
+                    })}
                   </option>
                 )}
                 {[0, 1, 2, 3].map((rotation) => (
@@ -390,23 +405,23 @@ const SettingsForm = ({
               id="setting-wifi-channel"
               label={t("boardSettings.wifi.channel")}
               hint={t("boardSettings.wifi.channelHint")}
+              error={problem("wifiChannel")}
             >
               <select
                 id="setting-wifi-channel"
                 className={controlClass}
                 value={form.wifiChannel}
                 disabled={disabled}
+                aria-invalid={problems.includes("wifiChannel")}
                 onChange={(event) =>
                   set("wifiChannel", Number(event.target.value))
                 }
               >
-                {Array.from({ length: WIFI_CHANNEL_MAX }, (_, i) => i + 1).map(
-                  (channel) => (
-                    <option key={channel} value={channel}>
-                      {channel}
-                    </option>
-                  ),
-                )}
+                {channels.map((channel) => (
+                  <option key={channel} value={channel}>
+                    {channel}
+                  </option>
+                ))}
               </select>
             </Field>
             {openAccessPoint && (
@@ -484,10 +499,13 @@ const RadioForm = ({
   const usable =
     radio && invalidRadioSettings(radio).length === 0 ? radio : STANDARD_RADIO;
   const [frequency, setFrequency] = useState(String(usable.frequencyHz / 1e6));
+  const [power, setPower] = useState(String(usable.txPowerDbm));
   const [values, setValues] = useState(usable);
   const wanted: RadioSettings = {
     ...values,
     frequencyHz: Math.round(Number(frequency.replace(",", ".")) * 1e6),
+    // An empty field is no value (Number("") would be 0 dBm).
+    txPowerDbm: power.trim() === "" ? Number.NaN : Number(power),
   };
   const invalid = invalidRadioSettings(wanted);
   const standard = (
@@ -582,20 +600,24 @@ const RadioForm = ({
             label={t("boardSettings.lora.power")}
             error={
               invalid.includes("txPowerDbm")
-                ? t("boardSettings.problems.power")
+                ? t("boardSettings.problems.power", {
+                    min: TX_POWER_MIN_DBM,
+                    max: TX_POWER_MAX_DBM,
+                  })
                 : null
             }
           >
             <input
               id="radio-power"
               type="number"
-              min={0}
-              max={28}
+              min={TX_POWER_MIN_DBM}
+              max={TX_POWER_MAX_DBM}
+              step={1}
               className={controlClass}
-              value={values.txPowerDbm}
+              value={power}
               disabled={disabled}
               aria-invalid={invalid.includes("txPowerDbm")}
-              onChange={(event) => number("txPowerDbm", event.target.value)}
+              onChange={(event) => setPower(event.target.value)}
             />
           </Field>
         </form>
@@ -616,6 +638,7 @@ const RadioForm = ({
             onClick={() => {
               setValues(STANDARD_RADIO);
               setFrequency(String(STANDARD_RADIO.frequencyHz / 1e6));
+              setPower(String(STANDARD_RADIO.txPowerDbm));
             }}
           >
             {t("boardSettings.lora.standard")}
@@ -651,6 +674,7 @@ export const BoardSettingsPanel = () => {
   const {
     state,
     settings,
+    formKey,
     radio,
     blocked,
     connected,
@@ -715,7 +739,7 @@ export const BoardSettingsPanel = () => {
 
       {settings && (
         <SettingsForm
-          key={JSON.stringify(settings)}
+          key={formKey}
           settings={settings}
           disabled={disabled}
           busyAction={busyAction}

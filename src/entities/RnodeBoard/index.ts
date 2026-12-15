@@ -24,9 +24,12 @@ export {
 } from "./model/deviceInfo.ts";
 export {
   boardSettingsProblems,
+  changedSettings,
+  DEFAULT_DISPLAY_ROTATION,
   DISPLAY_TIMEOUT_CODES,
   displayTimeoutSeconds,
   WIFI_CHANNEL_MAX,
+  WIFI_CHANNEL_SETTABLE_MAX,
   WIFI_MODES,
   WIFI_PASSWORD_MIN,
   WIFI_TEXT_MAX,
@@ -39,6 +42,8 @@ export {
   invalidRadioSettings,
   radioSettingFrames,
   STANDARD_RADIO,
+  TX_POWER_MAX_DBM,
+  TX_POWER_MIN_DBM,
   type RadioSettings,
 } from "./model/radio.ts";
 export {

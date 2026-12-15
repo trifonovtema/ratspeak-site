@@ -16,6 +16,7 @@ import {
   resetBoard,
   sendFirmwareHash,
   sendSettingFrames,
+  syncBoard,
 } from "./boardLink.ts";
 import {
   differingSettings,
@@ -120,6 +121,16 @@ export class BoardSession {
     return link;
   }
 
+  /**
+   * Waits up to `ms` (scaled) for the board to drop off USB, as it does
+   * when it restarts. True once the link is lost.
+   */
+  async waitForDrop(ms: number): Promise<boolean> {
+    const link = this.link;
+    if (!link.lost) await Promise.race([link.ended, sleep(this.scaled(ms))]);
+    return link.lost;
+  }
+
   /** Soft-restarts the board and connects again once it answers. */
   async restart(): Promise<SerialLink> {
     if (this.current && !this.current.lost) {
@@ -182,6 +193,16 @@ export interface ApplySettingsResult {
 }
 
 /**
+ * How long the board may take over the frames sent so far: eeprom_update()
+ * commits every changed byte to flash on its own (an SSID and a password
+ * are up to 66 commits) and a new WiFi mode restarts WiFi
+ * (wifi_remote_init()) before the next frame is read.
+ */
+const SETTLE_MS = 8_000;
+/** How long a board takes to drop off USB after a setting that restarts it. */
+const RESTART_DROP_MS = 5_000;
+
+/**
  * Sends what differs between `current` and `change`, then reads the
  * settings back. The settings that restart the board go last, one at a
  * time, with a reconnect after each (it drops off USB while it restarts).
@@ -193,13 +214,30 @@ export const applyBoardSettings = async (
 ): Promise<ApplySettingsResult> => {
   const options = { timeScale: session.timeScale };
   const plan = planBoardSettings(current, change);
-  await sendSettingFrames(session.link, plan.live, options);
+  if (plan.live.length > 0) {
+    await sendSettingFrames(session.link, plan.live, options);
+    // A restart must not cut the board off in the middle of storing them.
+    const settled = await syncBoard(session.link, {
+      ...options,
+      timeoutMs: SETTLE_MS,
+    });
+    if (!settled)
+      throw new BoardError("board-silent", "no answer after the settings");
+  }
+  let restarts = 0;
   for (const frame of plan.restarting) {
     await sendSettingFrames(session.link, [frame], options);
-    await sleep(Math.max(1, Math.round(1500 * session.timeScale)));
-    await session.connect();
+    // drot_conf_save() does not restart for a first rotation of 0 (it
+    // counts a never-set rotation as 0), and the screen keeps the board's
+    // default until it does: then restart it here.
+    if (await session.waitForDrop(RESTART_DROP_MS)) await session.connect();
+    else await session.restart();
+    restarts += 1;
   }
-  const settings = await readBoardSettings(session.link, options);
+  const settings = await readBoardSettings(session.link, {
+    ...options,
+    timeoutMs: SETTLE_MS,
+  });
   if (!settings) throw new BoardError("board-silent", "no settings reply");
   return {
     settings,
@@ -207,6 +245,6 @@ export const applyBoardSettings = async (
       expectedBoardSettings(current, change),
       settings,
     ),
-    restarts: plan.restarting.length,
+    restarts,
   };
 };

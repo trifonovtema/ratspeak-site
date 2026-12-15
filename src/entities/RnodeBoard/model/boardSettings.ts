@@ -40,8 +40,17 @@ const BT_ENABLE_BYTE = 0x73;
 export const SETTINGS_ROM_MIN = ADDR_CONF_WCHN + 1;
 export const SETTINGS_CONFIG_MIN = ADDR_CONF_PSK + 32;
 
-/** Display.h DISPLAY_BLANKING_TIMEOUT: an unset timeout is 15 s. */
-const DEFAULT_TIMEOUT_CODE = 15;
+/**
+ * An unset timeout keeps the screen on: display_blanking_enabled starts
+ * false (Config.h) and display_init() turns it on only for a stored code
+ * (ADDR_CONF_BSET set, Display.h).
+ */
+const DEFAULT_TIMEOUT_CODE = 0;
+/**
+ * The rotation a Heltec V4 uses with none stored (display_init(),
+ * Display.h: setRotation(1)), in the 0-3 steps of 90 degrees.
+ */
+export const DEFAULT_DISPLAY_ROTATION = 1;
 /** Config.h WR_CHANNEL_DEFAULT. */
 const DEFAULT_WIFI_CHANNEL = 1;
 
@@ -75,7 +84,13 @@ const WIFI_MODE_BYTES: Record<WifiMode, number> = {
 export const WIFI_TEXT_MAX = 32;
 /** WPA2 needs at least 8 characters; an empty password is an open network. */
 export const WIFI_PASSWORD_MIN = 8;
-export const WIFI_CHANNEL_MAX = 13;
+/**
+ * The channels the board takes: its menu offers 1-14 (Menu.h), but
+ * CMD_WIFI_CHN stores only 1-13 (RNode_Firmware.ino), so the site offers
+ * 14 only when the board already has it.
+ */
+export const WIFI_CHANNEL_MAX = 14;
+export const WIFI_CHANNEL_SETTABLE_MAX = 13;
 
 export interface BoardSettings {
   /** SSD1306 contrast, 0-255 (the menu's Brightness). */
@@ -137,7 +152,10 @@ export const parseBoardSettings = (
     bluetooth: rom[ADDR_CONF_BT] === BT_ENABLE_BYTE,
     interferenceAvoidance: rom[ADDR_CONF_DIA] === 0x00,
     wifiMode: WIFI_MODES.find((key) => WIFI_MODE_BYTES[key] === mode) ?? "off",
-    wifiChannel: channel >= 1 && channel <= 14 ? channel : DEFAULT_WIFI_CHANNEL,
+    wifiChannel:
+      channel >= 1 && channel <= WIFI_CHANNEL_MAX
+        ? channel
+        : DEFAULT_WIFI_CHANNEL,
     wifiSsid: readText(config, ADDR_CONF_SSID),
     wifiPasswordSet: psk !== 0x00 && psk !== 0xff,
   };
@@ -200,7 +218,9 @@ export interface BoardSettingsPlan {
   /**
    * Each of these restarts the board right after storing its value
    * (drot_conf_save() on a new rotation, dia_conf_save() always): one at a
-   * time, with a reconnect after each.
+   * time, with a reconnect after each. A first rotation of 0 is the
+   * exception: drot_conf_save() counts a never-set rotation as 0 and does
+   * not restart, so the site restarts the board itself.
    */
   restarting: SettingFrame[];
 }
@@ -259,6 +279,32 @@ export const planBoardSettings = (
       one(change.interferenceAvoidance ? 0x00 : 0x01),
     ]);
   return { live, restarting };
+};
+
+/**
+ * The change to apply to the board's `now`: a setting the user changed from
+ * `baseline` (what the form was opened with) takes the form's value, any
+ * other keeps the board's own, so it is never written.
+ */
+export const changedSettings = (
+  baseline: BoardSettings,
+  change: BoardSettingsChange,
+  now: BoardSettings,
+): BoardSettingsChange => {
+  const form: Omit<BoardSettings, "wifiPasswordSet"> = change;
+  const pick = <K extends keyof typeof form>(key: K) =>
+    form[key] !== baseline[key] ? form[key] : now[key];
+  return {
+    displayBrightness: pick("displayBrightness"),
+    displayTimeout: pick("displayTimeout"),
+    displayRotation: pick("displayRotation"),
+    bluetooth: pick("bluetooth"),
+    interferenceAvoidance: pick("interferenceAvoidance"),
+    wifiMode: pick("wifiMode"),
+    wifiChannel: pick("wifiChannel"),
+    wifiSsid: pick("wifiSsid"),
+    wifiPassword: change.wifiPassword,
+  };
 };
 
 /** The settings `change` should leave on the board, to compare with a read-back. */

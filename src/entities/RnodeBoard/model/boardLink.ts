@@ -123,6 +123,25 @@ export const detectBoard = async (
 };
 
 /**
+ * One DETECT round trip. The firmware handles USB frames in order, so its
+ * answer means it has also worked through every frame sent before.
+ */
+export const syncBoard = async (
+  link: SerialLink,
+  options: LinkOptions & { timeoutMs?: number } = {},
+): Promise<boolean> => {
+  const reply = await request(
+    link,
+    CMD_DETECT,
+    [DETECT_REQ],
+    (frame) => frame.payload.length === 1 && frame.payload[0] === DETECT_RESP,
+    options,
+    options.timeoutMs,
+  );
+  return reply !== null;
+};
+
+/**
  * Tells the firmware the host is gone. DETECT marks a host as connected
  * (rns_link_state) and only CMD_LEAVE clears it, as Ratspeak does when it
  * detaches. Best effort: a board that went away needs no goodbye.
@@ -157,6 +176,7 @@ const readBytes = async (
   payload: number[],
   minLength: number,
   options: LinkOptions,
+  timeoutMs?: number,
 ): Promise<Uint8Array | null> => {
   const reply = await request(
     link,
@@ -164,6 +184,7 @@ const readBytes = async (
     payload,
     (frame) => frame.payload.length >= minLength,
     options,
+    timeoutMs,
   );
   return reply ? reply.payload : null;
 };
@@ -373,12 +394,12 @@ export const resetBoard = (link: SerialLink) =>
 
 /**
  * The board's settings (Display, Bluetooth, WiFi, interference avoidance)
- * from its two EEPROM dumps. Null when either goes unanswered or comes
- * back too short to hold them.
+ * from its two EEPROM dumps. Null when either goes unanswered (within
+ * `timeoutMs` each, 3 s by default) or comes back too short to hold them.
  */
 export const readBoardSettings = async (
   link: SerialLink,
-  options: LinkOptions = {},
+  options: LinkOptions & { timeoutMs?: number } = {},
 ): Promise<BoardSettings | null> => {
   const rom = await readBytes(
     link,
@@ -386,6 +407,7 @@ export const readBoardSettings = async (
     [0x00],
     SETTINGS_ROM_MIN,
     options,
+    options.timeoutMs,
   );
   if (!rom) return null;
   const config = await readBytes(
@@ -394,6 +416,7 @@ export const readBoardSettings = async (
     [0x00],
     SETTINGS_CONFIG_MIN,
     options,
+    options.timeoutMs,
   );
   if (!config) return null;
   return parseBoardSettings(rom, config);

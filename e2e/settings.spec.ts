@@ -8,6 +8,7 @@ const settingsOnBoard = (page: import("@playwright/test").Page) =>
     if (!board) throw new Error("no simulated board");
     return {
       brightness: board.eeprom[0xb2],
+      timeoutSet: board.eeprom[0xb7],
       rotation: board.eeprom[0xb8],
       wifiMode: board.eeprom[0xba],
       bluetooth: board.eeprom[0xb0],
@@ -33,6 +34,13 @@ test("reads the board's settings and saves the changed ones", async ({
   const form = page.getByTestId("board-settings-form");
   await expect(form).toBeVisible();
 
+  // A board that never had them set: the screen stays on, the rotation is
+  // the V4's own.
+  await expect(form.getByLabel("Screen turns off after")).toHaveValue("0");
+  await expect(form.getByLabel("Rotation")).toHaveValue("default");
+  await expect(
+    form.getByLabel("Rotation").locator("option:checked"),
+  ).toHaveText("Board default (90°)");
   await form.getByLabel("Rotation").selectOption("180°");
   await form.getByLabel("Mode").selectOption("Own access point");
   await form.getByLabel("Access point name").fill("ratspeak-board");
@@ -55,6 +63,9 @@ test("reads the board's settings and saves the changed ones", async ({
     wifiMode: 2,
     bluetooth: 0x73,
     ssid: "ratspeak-board",
+    // Left alone: never written.
+    brightness: 0xff,
+    timeoutSet: 0xff,
     boots: 1,
     // The settings used the connected board: the port was picked once.
     pickers: 1,
@@ -70,8 +81,16 @@ test("pairs over Bluetooth and forgets the phones", async ({ page }) => {
   await connectBoard(page);
   const panel = page.getByTestId("board-settings");
   await panel.getByRole("button", { name: "Read settings" }).click();
+  const form = page.getByTestId("board-settings-form");
+  await expect(form.getByLabel("Bluetooth on")).not.toBeChecked();
+  await form.getByLabel("Network name").fill("kept while pairing");
   await panel.getByRole("button", { name: "Start pairing" }).click();
   await expect(page.getByTestId("bluetooth-pin")).toContainText("042017");
+  // Pairing switched Bluetooth on and left the unsaved edit alone.
+  await expect(form.getByLabel("Bluetooth on")).toBeChecked();
+  await expect(form.getByLabel("Network name")).toHaveValue(
+    "kept while pairing",
+  );
   await panel.getByRole("button", { name: "Forget paired phones" }).click();
   await expect(
     panel.getByText("The board forgot its paired phones"),
@@ -102,4 +121,22 @@ test("saves custom radio settings and warns they are not the standard", async ({
     frequency: 869525000,
     spreadingFactor: 9,
   });
+});
+
+test("forgets the settings shown once another job had the board", async ({
+  page,
+}) => {
+  await useBoard(page, { firmwareHashStored: false });
+  await page.goto("/flash");
+  await connectBoard(page);
+  const panel = page.getByTestId("board-settings");
+  await panel.getByRole("button", { name: "Read settings" }).click();
+  await expect(page.getByTestId("board-settings-form")).toBeVisible();
+  // A board tool restarts the board: what was read may be stale now.
+  await page.getByRole("button", { name: "Store firmware hash" }).click();
+  await expect(page.getByText("Firmware hash stored;")).toBeVisible();
+  await expect(page.getByTestId("board-settings-form")).toBeHidden();
+  await expect(
+    panel.getByRole("button", { name: "Read settings" }),
+  ).toBeEnabled();
 });
