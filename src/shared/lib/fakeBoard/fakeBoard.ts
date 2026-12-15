@@ -65,6 +65,10 @@ export interface FakeBoardScenario {
   radio?: FakeRadio;
   /** The cable is pulled when the board is asked DETECT (in the middle of Connect). */
   unplugOnDetect?: boolean;
+  /** Settings frames are taken but not stored (firmware without them). */
+  ignoresSettings?: boolean;
+  /** No CMD_BT_PIN frame when pairing starts (the PIN only on the screen). */
+  silentPin?: boolean;
 }
 
 const CMD = {
@@ -88,7 +92,36 @@ const CMD = {
   FW_HASH: 0x58,
   HASHES: 0x60,
   ERROR: 0x90,
+  DISP_INT: 0x45,
+  BT_CTRL: 0x46,
+  BT_PIN: 0x62,
+  DISP_BLNK: 0x64,
+  DISP_ROT: 0x67,
+  DIS_IA: 0x69,
+  WIFI_MODE: 0x6a,
+  WIFI_SSID: 0x6b,
+  WIFI_PSK: 0x6c,
+  CFG_READ: 0x6d,
+  WIFI_CHN: 0x6e,
+  BT_UNPAIR: 0x70,
 } as const;
+
+/** ROM.h addresses of the board settings in the info area. */
+const ADDR_CONF = {
+  BT: 0xb0,
+  DINT: 0xb2,
+  DBLK: 0xb4,
+  BSET: 0xb7,
+  DROT: 0xb8,
+  DIA: 0xb9,
+  WIFI: 0xba,
+  WCHN: 0xbb,
+} as const;
+const CONFIG_SIZE = 256;
+const ADDR_CONF_SSID = 0x00;
+const ADDR_CONF_PSK = 0x21;
+/** The PIN the fake board shows when pairing starts. */
+export const FAKE_BT_PIN = 42_017;
 
 const EEPROM_RESERVED = 200;
 const ADDR_CHKSUM = 0x0b;
@@ -201,6 +234,12 @@ export class FakeBoard {
   readonly ports: FakeSerialPort[] = [];
   /** EEPROM info area, 0x00-0xC7 (EEPROM_RESERVED bytes). */
   eeprom = new Uint8Array(EEPROM_RESERVED).fill(0xff);
+  /** The WiFi config area (CMD_CFG_READ): SSID, password, addresses. */
+  config = new Uint8Array(CONFIG_SIZE).fill(0xff);
+  /** How many times the phones were forgotten (CMD_BT_UNPAIR). */
+  unpairCount = 0;
+  /** How many times WiFi was started on the stored settings (CMD_WIFI_MODE). */
+  wifiStarts = 0;
   runningHash = FAKE_OLD_FIRMWARE_HASH;
   targetHash = new Uint8Array(32);
   radio: FakeRadio;
@@ -329,6 +368,7 @@ export class FakeBoard {
   eraseFlash() {
     this.erasedCount += 1;
     this.eeprom = new Uint8Array(EEPROM_RESERVED).fill(0xff);
+    this.config = new Uint8Array(CONFIG_SIZE).fill(0xff);
     this.targetHash = new Uint8Array(32);
     this.savedRadio = null;
   }
@@ -462,11 +502,76 @@ export class FakeBoard {
       case CMD.RESET:
         if (first === 0xf8) this.restart();
         break;
+      case CMD.CFG_READ:
+        this.reply(CMD.CFG_READ, this.config);
+        break;
+      default:
+        if (!this.scenario.ignoresSettings)
+          this.handleSetting(command, payload);
+        break;
+    }
+  }
+  /** The setting commands, as RNode_Firmware.ino stores them (ROM.h addresses). */
+  private handleSetting(command: number, payload: Uint8Array) {
+    const first = payload[0];
+    const rom = this.eeprom;
+    switch (command) {
+      case CMD.DISP_INT:
+        rom[ADDR_CONF.DINT] = first;
+        break;
+      case CMD.DISP_BLNK:
+        rom[ADDR_CONF.BSET] = 0x73;
+        rom[ADDR_CONF.DBLK] = first;
+        break;
+      case CMD.DISP_ROT:
+        if (first <= 3) {
+          const stored = rom[ADDR_CONF.DROT] > 3 ? 0 : rom[ADDR_CONF.DROT];
+          rom[ADDR_CONF.DROT] = first;
+          if (stored !== first) this.restart();
+        }
+        break;
+      case CMD.DIS_IA:
+        rom[ADDR_CONF.DIA] = first === 0x00 ? 0x00 : 0x01;
+        this.restart();
+        break;
+      case CMD.BT_CTRL:
+        if (first === 0x00) rom[ADDR_CONF.BT] = 0x00;
+        if (first === 0x01 || first === 0x02) rom[ADDR_CONF.BT] = 0x73;
+        if (first === 0x02 && !this.scenario.silentPin)
+          this.reply(CMD.BT_PIN, uint32BE(FAKE_BT_PIN));
+        break;
+      case CMD.BT_UNPAIR:
+        if (first === 0x01) this.unpairCount += 1;
+        break;
+      case CMD.WIFI_MODE:
+        if (first <= 2) {
+          rom[ADDR_CONF.WIFI] = first;
+          this.wifiStarts += 1;
+        }
+        break;
+      case CMD.WIFI_CHN:
+        if (first > 0 && first < 14) rom[ADDR_CONF.WCHN] = first;
+        break;
+      case CMD.WIFI_SSID:
+        storeText(this.config, ADDR_CONF_SSID, payload);
+        break;
+      case CMD.WIFI_PSK:
+        storeText(this.config, ADDR_CONF_PSK, payload);
+        break;
       default:
         break;
     }
   }
 }
+
+/** A zero-terminated string into a 32-byte field, zero-filled like the firmware. */
+const storeText = (area: Uint8Array, start: number, payload: Uint8Array) => {
+  const end = payload.indexOf(0x00);
+  if (end < 0) return;
+  for (let i = 0; i < 33; i += 1) {
+    area[start + i] = i < end && i < 32 ? payload[i] : 0x00;
+  }
+};
 
 export const createFakeSerialApi = (board: FakeBoard): SerialApi => ({
   requestPort: () => {

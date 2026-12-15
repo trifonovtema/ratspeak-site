@@ -10,8 +10,21 @@ import {
   type DeviceInfo,
 } from "./deviceInfo.ts";
 import {
+  parseBoardSettings,
+  SETTINGS_CONFIG_MIN,
+  SETTINGS_ROM_MIN,
+  type BoardSettings,
+  type SettingFrame,
+} from "./boardSettings.ts";
+import {
+  BT_PAIR,
+  BT_UNPAIR_ALL,
   CMD_BANDWIDTH,
   CMD_BOARD,
+  CMD_BT_CTRL,
+  CMD_BT_PIN,
+  CMD_BT_UNPAIR,
+  CMD_CFG_READ,
   CMD_CONF_SAVE,
   CMD_CR,
   CMD_DETECT,
@@ -357,3 +370,69 @@ export const applyRadioSettings = async (
 /** Soft restart (CMD_RESET). The board drops off USB for a moment. */
 export const resetBoard = (link: SerialLink) =>
   send(link, CMD_RESET, [RESET_BYTE]);
+
+/**
+ * The board's settings (Display, Bluetooth, WiFi, interference avoidance)
+ * from its two EEPROM dumps. Null when either goes unanswered or comes
+ * back too short to hold them.
+ */
+export const readBoardSettings = async (
+  link: SerialLink,
+  options: LinkOptions = {},
+): Promise<BoardSettings | null> => {
+  const rom = await readBytes(
+    link,
+    CMD_ROM_READ,
+    [0x00],
+    SETTINGS_ROM_MIN,
+    options,
+  );
+  if (!rom) return null;
+  const config = await readBytes(
+    link,
+    CMD_CFG_READ,
+    [0x00],
+    SETTINGS_CONFIG_MIN,
+    options,
+  );
+  if (!config) return null;
+  return parseBoardSettings(rom, config);
+};
+
+/**
+ * Sends setting frames one after another. The firmware answers none of
+ * them, so a pause lets each one be stored (an EEPROM commit) before the
+ * next arrives; reading the settings back afterwards is the check.
+ */
+export const sendSettingFrames = async (
+  link: SerialLink,
+  frames: SettingFrame[],
+  options: LinkOptions = {},
+): Promise<void> => {
+  for (const [command, payload] of frames) {
+    await send(link, command, payload);
+    await sleep(scaled(150, options));
+  }
+};
+
+/**
+ * Starts Bluetooth pairing (switching Bluetooth on if it is off) and waits
+ * for the PIN the board shows, which it also sends as CMD_BT_PIN. Null
+ * when no PIN arrives: it is still on the board's screen.
+ */
+export const startBluetoothPairing = async (
+  link: SerialLink,
+  options: LinkOptions = {},
+): Promise<string | null> => {
+  link.clear();
+  await send(link, CMD_BT_CTRL, [BT_PAIR]);
+  const pin = await link.waitForFrame(
+    (frame) => frame.command === CMD_BT_PIN && frame.payload.length >= 4,
+    scaled(5000, options),
+  );
+  return pin ? String(readUint32BE(pin.payload)).padStart(6, "0") : null;
+};
+
+/** Forgets every phone paired with the board over Bluetooth. */
+export const unpairBluetooth = (link: SerialLink) =>
+  send(link, CMD_BT_UNPAIR, [BT_UNPAIR_ALL]);

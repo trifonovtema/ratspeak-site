@@ -1,0 +1,747 @@
+import { useState } from "react";
+
+import {
+  boardSettingsProblems,
+  DISPLAY_TIMEOUT_CODES,
+  displayTimeoutSeconds,
+  invalidRadioSettings,
+  STANDARD_RADIO,
+  WIFI_CHANNEL_MAX,
+  WIFI_MODES,
+  type BoardErrorCode,
+  type BoardSettings,
+  type BoardSettingsChange,
+  type BoardSettingsProblem,
+  type RadioSettings,
+  type WifiMode,
+} from "@/entities/RnodeBoard";
+import { useTranslation } from "@/shared/config/i18n";
+import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";
+import { Button } from "@/shared/ui/button.tsx";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/shared/ui/card.tsx";
+
+import {
+  useBoardSettings,
+  type SettingsAction,
+  type SettingsState,
+} from "../model/useBoardSettings.ts";
+import { Check, controlClass, Field } from "./fields.tsx";
+
+const ERROR_KEYS = {
+  "port-lost": "flash.errors.portLost",
+  "board-silent": "flash.errors.boardSilent",
+  "firmware-mismatch": "flash.errors.firmwareMismatch",
+  "hash-not-kept": "flash.errors.hashNotKept",
+  unknown: "flash.errors.unknown",
+} as const satisfies Record<BoardErrorCode | "unknown", string>;
+
+/** LoRa bandwidths the SX1262 on the Heltec V4 supports, in Hz. */
+const BANDWIDTHS = [
+  7_800, 10_400, 15_600, 20_800, 31_250, 41_700, 62_500, 125_000, 250_000,
+  500_000,
+];
+const SPREADING_FACTORS = [5, 6, 7, 8, 9, 10, 11, 12];
+const CODING_RATES = [5, 6, 7, 8];
+
+const Failure = ({
+  state,
+  action,
+}: {
+  state: SettingsState;
+  action: SettingsAction | SettingsAction[];
+}) => {
+  const { t } = useTranslation();
+  const actions = Array.isArray(action) ? action : [action];
+  if (state.status !== "failed" || !actions.includes(state.action)) return null;
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        <p>
+          {t("tools.errorPrefix")} {t(ERROR_KEYS[state.code])}
+        </p>
+        <p className="font-mono text-xs">{state.detail}</p>
+      </AlertDescription>
+    </Alert>
+  );
+};
+
+const Notice = ({
+  variant,
+  children,
+  testId,
+}: {
+  variant?: "success" | "destructive";
+  children: string;
+  testId?: string;
+}) => (
+  <Alert variant={variant} data-testid={testId}>
+    <AlertDescription>
+      <p>{children}</p>
+    </AlertDescription>
+  </Alert>
+);
+
+const SettingsForm = ({
+  settings,
+  disabled,
+  busyAction,
+  state,
+  onSave,
+  onPair,
+  onUnpair,
+}: {
+  settings: BoardSettings;
+  disabled: boolean;
+  busyAction: SettingsAction | null;
+  state: SettingsState;
+  onSave: (change: BoardSettingsChange) => void;
+  onPair: () => void;
+  onUnpair: () => void;
+}) => {
+  const { t, language } = useTranslation();
+  const { wifiPasswordSet, ...initial } = settings;
+  const [form, setForm] = useState<BoardSettingsChange>({
+    ...initial,
+    wifiPassword: null,
+  });
+  const [removePassword, setRemovePassword] = useState(false);
+  const set = <K extends keyof BoardSettingsChange>(
+    key: K,
+    value: BoardSettingsChange[K],
+  ) => setForm((previous) => ({ ...previous, [key]: value }));
+
+  const change: BoardSettingsChange = {
+    ...form,
+    wifiPassword: removePassword
+      ? ""
+      : form.wifiPassword === ""
+        ? null
+        : form.wifiPassword,
+  };
+  const problems = boardSettingsProblems(change);
+  const problem = (key: BoardSettingsProblem) =>
+    problems.includes(key) ? t(`boardSettings.problems.${key}`) : null;
+  const restarts =
+    (change.displayRotation !== null &&
+      change.displayRotation !== settings.displayRotation) ||
+    change.interferenceAvoidance !== settings.interferenceAvoidance;
+  const passwordAfter =
+    change.wifiPassword === null
+      ? wifiPasswordSet
+      : change.wifiPassword.length > 0;
+  const openAccessPoint = change.wifiMode === "accessPoint" && !passwordAfter;
+
+  const timeoutCodes: number[] = DISPLAY_TIMEOUT_CODES.includes(
+    settings.displayTimeout as (typeof DISPLAY_TIMEOUT_CODES)[number],
+  )
+    ? [...DISPLAY_TIMEOUT_CODES]
+    : [...DISPLAY_TIMEOUT_CODES, settings.displayTimeout].sort((a, b) => a - b);
+  const timeoutLabel = (code: number) => {
+    if (code === 0) return t("boardSettings.display.timeoutNever");
+    const seconds = displayTimeoutSeconds(code);
+    return seconds < 60
+      ? t("boardSettings.display.seconds", { value: seconds })
+      : t("boardSettings.display.minutes", {
+          value: new Intl.NumberFormat(language, {
+            maximumFractionDigits: 1,
+          }).format(seconds / 60),
+        });
+  };
+  const percent = Math.round((form.displayBrightness / 255) * 100);
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      data-testid="board-settings-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (problems.length === 0) onSave(change);
+      }}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("boardSettings.display.title")}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Field
+              id="setting-brightness"
+              label={t("boardSettings.display.brightness", { value: percent })}
+            >
+              <input
+                id="setting-brightness"
+                type="range"
+                min={0}
+                max={255}
+                step={1}
+                className="accent-brand"
+                value={form.displayBrightness}
+                disabled={disabled}
+                onChange={(event) =>
+                  set("displayBrightness", Number(event.target.value))
+                }
+              />
+            </Field>
+            <Field
+              id="setting-timeout"
+              label={t("boardSettings.display.timeout")}
+            >
+              <select
+                id="setting-timeout"
+                className={controlClass}
+                value={form.displayTimeout}
+                disabled={disabled}
+                onChange={(event) =>
+                  set("displayTimeout", Number(event.target.value))
+                }
+              >
+                {timeoutCodes.map((code) => (
+                  <option key={code} value={code}>
+                    {timeoutLabel(code)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              id="setting-rotation"
+              label={t("boardSettings.display.rotation")}
+              hint={t("boardSettings.restartHint")}
+            >
+              <select
+                id="setting-rotation"
+                className={controlClass}
+                value={form.displayRotation ?? "default"}
+                disabled={disabled}
+                onChange={(event) =>
+                  set(
+                    "displayRotation",
+                    event.target.value === "default"
+                      ? null
+                      : Number(event.target.value),
+                  )
+                }
+              >
+                {settings.displayRotation === null && (
+                  <option value="default">
+                    {t("boardSettings.display.rotationDefault")}
+                  </option>
+                )}
+                {[0, 1, 2, 3].map((rotation) => (
+                  <option key={rotation} value={rotation}>
+                    {t("boardSettings.display.degrees", {
+                      value: rotation * 90,
+                    })}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("boardSettings.bluetooth.title")}</CardTitle>
+            <CardDescription>
+              {t("boardSettings.bluetooth.text")}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Check
+              id="setting-bluetooth"
+              label={t("boardSettings.bluetooth.enabled")}
+              checked={form.bluetooth}
+              disabled={disabled}
+              onChange={(value) => set("bluetooth", value)}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled}
+                onClick={onPair}
+              >
+                {busyAction === "pair"
+                  ? t("tools.busy")
+                  : t("boardSettings.bluetooth.pair")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled}
+                onClick={onUnpair}
+              >
+                {busyAction === "unpair"
+                  ? t("tools.busy")
+                  : t("boardSettings.bluetooth.unpair")}
+              </Button>
+            </div>
+            <div aria-live="polite" className="flex flex-col gap-2">
+              {state.status === "paired" && (
+                <Notice variant="success" testId="bluetooth-pin">
+                  {state.pin
+                    ? t("boardSettings.bluetooth.pinIs", { pin: state.pin })
+                    : t("boardSettings.bluetooth.pinOnScreen")}
+                </Notice>
+              )}
+              {state.status === "unpaired" && (
+                <Notice variant="success">
+                  {t("boardSettings.bluetooth.unpaired")}
+                </Notice>
+              )}
+              <Failure state={state} action={["pair", "unpair"]} />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("boardSettings.wifi.title")}</CardTitle>
+            <CardDescription>{t("boardSettings.wifi.text")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Field id="setting-wifi-mode" label={t("boardSettings.wifi.mode")}>
+              <select
+                id="setting-wifi-mode"
+                className={controlClass}
+                value={form.wifiMode}
+                disabled={disabled}
+                onChange={(event) =>
+                  set("wifiMode", event.target.value as WifiMode)
+                }
+              >
+                {WIFI_MODES.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {t(`boardSettings.wifi.modes.${mode}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              id="setting-wifi-ssid"
+              label={t(
+                form.wifiMode === "accessPoint"
+                  ? "boardSettings.wifi.ssidOwn"
+                  : "boardSettings.wifi.ssid",
+              )}
+              hint={
+                form.wifiMode === "accessPoint"
+                  ? t("boardSettings.wifi.ssidOwnHint")
+                  : undefined
+              }
+              error={problem("wifiSsidLong") ?? problem("wifiSsidMissing")}
+            >
+              <input
+                id="setting-wifi-ssid"
+                className={controlClass}
+                autoComplete="off"
+                spellCheck={false}
+                value={form.wifiSsid}
+                disabled={disabled}
+                aria-invalid={
+                  problems.includes("wifiSsidLong") ||
+                  problems.includes("wifiSsidMissing")
+                }
+                onChange={(event) => set("wifiSsid", event.target.value)}
+              />
+            </Field>
+            <Field
+              id="setting-wifi-password"
+              label={t("boardSettings.wifi.password")}
+              hint={
+                wifiPasswordSet
+                  ? t("boardSettings.wifi.passwordKept")
+                  : t("boardSettings.wifi.passwordNone")
+              }
+              error={
+                problem("wifiPasswordShort") ?? problem("wifiPasswordLong")
+              }
+            >
+              <input
+                id="setting-wifi-password"
+                type="password"
+                className={controlClass}
+                autoComplete="new-password"
+                value={form.wifiPassword ?? ""}
+                disabled={disabled || removePassword}
+                aria-invalid={
+                  problems.includes("wifiPasswordShort") ||
+                  problems.includes("wifiPasswordLong")
+                }
+                onChange={(event) => set("wifiPassword", event.target.value)}
+              />
+            </Field>
+            {wifiPasswordSet && (
+              <Check
+                id="setting-wifi-open"
+                label={t("boardSettings.wifi.removePassword")}
+                checked={removePassword}
+                disabled={disabled}
+                onChange={setRemovePassword}
+              />
+            )}
+            <Field
+              id="setting-wifi-channel"
+              label={t("boardSettings.wifi.channel")}
+              hint={t("boardSettings.wifi.channelHint")}
+            >
+              <select
+                id="setting-wifi-channel"
+                className={controlClass}
+                value={form.wifiChannel}
+                disabled={disabled}
+                onChange={(event) =>
+                  set("wifiChannel", Number(event.target.value))
+                }
+              >
+                {Array.from({ length: WIFI_CHANNEL_MAX }, (_, i) => i + 1).map(
+                  (channel) => (
+                    <option key={channel} value={channel}>
+                      {channel}
+                    </option>
+                  ),
+                )}
+              </select>
+            </Field>
+            {openAccessPoint && (
+              <Notice variant="destructive" testId="wifi-open-warning">
+                {t("boardSettings.wifi.openWarning")}
+              </Notice>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("boardSettings.radio.title")}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Check
+              id="setting-interference"
+              label={t("boardSettings.radio.interference")}
+              hint={`${t("boardSettings.radio.interferenceHint")} ${t("boardSettings.restartHint")}`}
+              checked={form.interferenceAvoidance}
+              disabled={disabled}
+              onChange={(value) => set("interferenceAvoidance", value)}
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" disabled={disabled || problems.length > 0}>
+            {busyAction === "save" ? t("tools.busy") : t("boardSettings.save")}
+          </Button>
+          {restarts && (
+            <p className="text-sm text-muted-foreground">
+              {t("boardSettings.saveRestarts")}
+            </p>
+          )}
+        </div>
+        <div aria-live="polite" className="flex flex-col gap-2">
+          {state.status === "saved" && state.notKept.length === 0 && (
+            <Notice variant="success" testId="settings-saved">
+              {t("boardSettings.saved")}
+            </Notice>
+          )}
+          {state.status === "saved" && state.notKept.length > 0 && (
+            <Notice variant="destructive" testId="settings-not-kept">
+              {t("boardSettings.notKept", {
+                names: state.notKept
+                  .map((key) => t(`boardSettings.names.${key}`))
+                  .join(", "),
+              })}
+            </Notice>
+          )}
+          <Failure state={state} action="save" />
+        </div>
+      </div>
+    </form>
+  );
+};
+
+const RadioForm = ({
+  radio,
+  disabled,
+  busy,
+  state,
+  onSave,
+}: {
+  radio: RadioSettings | null;
+  disabled: boolean;
+  busy: boolean;
+  state: SettingsState;
+  onSave: (radio: RadioSettings) => void;
+}) => {
+  const { t } = useTranslation();
+  const usable =
+    radio && invalidRadioSettings(radio).length === 0 ? radio : STANDARD_RADIO;
+  const [frequency, setFrequency] = useState(String(usable.frequencyHz / 1e6));
+  const [values, setValues] = useState(usable);
+  const wanted: RadioSettings = {
+    ...values,
+    frequencyHz: Math.round(Number(frequency.replace(",", ".")) * 1e6),
+  };
+  const invalid = invalidRadioSettings(wanted);
+  const standard = (
+    Object.keys(STANDARD_RADIO) as Array<keyof RadioSettings>
+  ).every((key) => STANDARD_RADIO[key] === wanted[key]);
+  const number = (key: keyof RadioSettings, value: string) =>
+    setValues((previous) => ({ ...previous, [key]: Number(value) }));
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("boardSettings.lora.title")}</CardTitle>
+        <CardDescription>{t("boardSettings.lora.text")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          id="radio-settings-form"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (invalid.length === 0) onSave(wanted);
+          }}
+        >
+          <Field
+            id="radio-frequency"
+            label={t("boardSettings.lora.frequency")}
+            error={
+              invalid.includes("frequencyHz")
+                ? t("boardSettings.problems.frequency")
+                : null
+            }
+          >
+            <input
+              id="radio-frequency"
+              inputMode="decimal"
+              className={controlClass}
+              value={frequency}
+              disabled={disabled}
+              aria-invalid={invalid.includes("frequencyHz")}
+              onChange={(event) => setFrequency(event.target.value)}
+            />
+          </Field>
+          <Field id="radio-bandwidth" label={t("boardSettings.lora.bandwidth")}>
+            <select
+              id="radio-bandwidth"
+              className={controlClass}
+              value={values.bandwidthHz}
+              disabled={disabled}
+              onChange={(event) => number("bandwidthHz", event.target.value)}
+            >
+              {BANDWIDTHS.map((hz) => (
+                <option key={hz} value={hz}>
+                  {t("common.units.khz", { value: hz / 1000 })}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="radio-sf" label={t("tools.settings.spreadingFactor")}>
+            <select
+              id="radio-sf"
+              className={controlClass}
+              value={values.spreadingFactor}
+              disabled={disabled}
+              onChange={(event) =>
+                number("spreadingFactor", event.target.value)
+              }
+            >
+              {SPREADING_FACTORS.map((sf) => (
+                <option key={sf} value={sf}>
+                  {sf}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="radio-cr" label={t("tools.settings.codingRate")}>
+            <select
+              id="radio-cr"
+              className={controlClass}
+              value={values.codingRate}
+              disabled={disabled}
+              onChange={(event) => number("codingRate", event.target.value)}
+            >
+              {CODING_RATES.map((cr) => (
+                <option key={cr} value={cr}>
+                  4/{cr}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            id="radio-power"
+            label={t("boardSettings.lora.power")}
+            error={
+              invalid.includes("txPowerDbm")
+                ? t("boardSettings.problems.power")
+                : null
+            }
+          >
+            <input
+              id="radio-power"
+              type="number"
+              min={0}
+              max={28}
+              className={controlClass}
+              value={values.txPowerDbm}
+              disabled={disabled}
+              aria-invalid={invalid.includes("txPowerDbm")}
+              onChange={(event) => number("txPowerDbm", event.target.value)}
+            />
+          </Field>
+        </form>
+      </CardContent>
+      <CardFooter layout="stretch">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="submit"
+            form="radio-settings-form"
+            disabled={disabled || invalid.length > 0}
+          >
+            {busy ? t("tools.busy") : t("boardSettings.lora.save")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled || standard}
+            onClick={() => {
+              setValues(STANDARD_RADIO);
+              setFrequency(String(STANDARD_RADIO.frequencyHz / 1e6));
+            }}
+          >
+            {t("boardSettings.lora.standard")}
+          </Button>
+        </div>
+        {!standard && (
+          <p className="text-sm text-muted-foreground">
+            {t("boardSettings.lora.notStandard")}
+          </p>
+        )}
+        <div aria-live="polite" className="flex flex-col gap-2">
+          {state.status === "radioSaved" && (
+            <Notice variant="success" testId="radio-saved">
+              {t("tools.radio.done")}
+            </Notice>
+          )}
+          {state.status === "radioOff" && (
+            <Notice variant="destructive">{t("tools.radio.radioOff")}</Notice>
+          )}
+          <Failure state={state} action="radio" />
+        </div>
+      </CardFooter>
+    </Card>
+  );
+};
+
+/**
+ * Board settings: what the board's own menu sets (screen, Bluetooth, WiFi,
+ * radio), read from the board and saved over the USB link of step 1.
+ */
+export const BoardSettingsPanel = () => {
+  const { t } = useTranslation();
+  const {
+    state,
+    settings,
+    radio,
+    blocked,
+    connected,
+    silent,
+    read,
+    save,
+    saveRadio,
+    pair,
+    unpair,
+  } = useBoardSettings();
+  const busy = state.status === "busy";
+  const busyAction = state.status === "busy" ? state.action : null;
+  const disabled = busy || blocked || !connected || silent;
+
+  return (
+    <section
+      aria-labelledby="board-settings-title"
+      className="flex flex-col gap-4"
+      data-testid="board-settings"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="board-settings-title" className="text-xl font-semibold">
+          {t("boardSettings.title")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t("boardSettings.lead")}
+        </p>
+        {!connected && !busy && !blocked && (
+          <p className="text-sm text-muted-foreground">
+            {t("tools.connectFirst")}
+          </p>
+        )}
+        {silent && !busy && !blocked && (
+          <p className="text-sm text-muted-foreground">{t("tools.noAnswer")}</p>
+        )}
+        {blocked && (
+          <p className="text-sm text-muted-foreground">
+            {t("common.boardBusy")}
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant={settings ? "outline" : "default"}
+          disabled={disabled}
+          onClick={() => void read()}
+        >
+          {busyAction === "read"
+            ? t("tools.busy")
+            : settings
+              ? t("boardSettings.readAgain")
+              : t("boardSettings.read")}
+        </Button>
+        {!settings && (
+          <p className="text-sm text-muted-foreground">
+            {t("boardSettings.readHint")}
+          </p>
+        )}
+      </div>
+      <Failure state={state} action="read" />
+
+      {settings && (
+        <SettingsForm
+          key={JSON.stringify(settings)}
+          settings={settings}
+          disabled={disabled}
+          busyAction={busyAction}
+          state={state}
+          onSave={(change) => void save(change)}
+          onPair={() => void pair()}
+          onUnpair={() => void unpair()}
+        />
+      )}
+
+      {((connected && !silent) || busy) && (
+        <RadioForm
+          key={JSON.stringify(radio)}
+          radio={radio}
+          disabled={disabled}
+          busy={busyAction === "radio"}
+          state={state}
+          onSave={(wanted) => void saveRadio(wanted)}
+        />
+      )}
+
+      <Alert>
+        <AlertDescription>
+          <p>{t("boardSettings.menuOnly")}</p>
+        </AlertDescription>
+      </Alert>
+    </section>
+  );
+};

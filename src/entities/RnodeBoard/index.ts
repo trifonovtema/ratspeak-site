@@ -2,11 +2,15 @@ export {
   applyRadioSettings,
   detectBoard,
   EepromLockedError,
+  readBoardSettings,
   readDeviceInfo,
+  readRadioSettings,
   readRunningFirmwareHash,
   readStoredFirmwareHash,
   resetBoard,
   sendFirmwareHash,
+  startBluetoothPairing,
+  unpairBluetooth,
   writeEeprom,
   type LinkOptions,
   type RadioResult,
@@ -19,16 +23,32 @@ export {
   type DeviceInfo,
 } from "./model/deviceInfo.ts";
 export {
+  boardSettingsProblems,
+  DISPLAY_TIMEOUT_CODES,
+  displayTimeoutSeconds,
+  WIFI_CHANNEL_MAX,
+  WIFI_MODES,
+  WIFI_PASSWORD_MIN,
+  WIFI_TEXT_MAX,
+  type BoardSettings,
+  type BoardSettingsChange,
+  type BoardSettingsProblem,
+  type WifiMode,
+} from "./model/boardSettings.ts";
+export {
+  invalidRadioSettings,
   radioSettingFrames,
   STANDARD_RADIO,
   type RadioSettings,
 } from "./model/radio.ts";
 export {
+  applyBoardSettings,
   BOARD_PORT_FILTERS,
   BoardError,
   BoardSession,
   storeFirmwareHash,
   type BoardErrorCode,
+  type ApplySettingsResult,
   type BoardSessionOptions,
   type StoreHashResult,
 } from "./model/boardSession.ts";

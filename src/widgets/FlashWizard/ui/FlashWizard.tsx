@@ -1,6 +1,7 @@
 import { MonitorSmartphoneIcon, UsbIcon } from "lucide-react";
 
 import { BoardLogPanel } from "@/features/BoardLog";
+import { BoardSettingsPanel } from "@/features/BoardSettings";
 import { BoardToolsPanel } from "@/features/BoardTools";
 import { ConnectStep } from "@/features/ConnectBoard";
 import { FlashPanel } from "@/features/FlashFirmware";
@@ -131,6 +132,7 @@ export const FlashWizard = () => {
         )}
         {supported && firmware && <FlashPanel firmware={firmware} />}
         {supported && <BoardLogPanel about={logAbout} />}
+        {supported && <BoardSettingsPanel />}
         {supported && <BoardToolsPanel />}
       </div>
     </BoardConnectionProvider>

@@ -20,6 +20,19 @@ export const CMD_RESET = 0x55;
 export const CMD_FW_HASH = 0x58;
 export const CMD_HASHES = 0x60;
 export const CMD_ERROR = 0x90;
+/** Board settings (Framing.h): each takes effect and is stored at once. */
+export const CMD_DISP_INT = 0x45;
+export const CMD_BT_CTRL = 0x46;
+export const CMD_BT_PIN = 0x62;
+export const CMD_DISP_BLNK = 0x64;
+export const CMD_DISP_ROT = 0x67;
+export const CMD_DIS_IA = 0x69;
+export const CMD_WIFI_MODE = 0x6a;
+export const CMD_WIFI_SSID = 0x6b;
+export const CMD_WIFI_PSK = 0x6c;
+export const CMD_CFG_READ = 0x6d;
+export const CMD_WIFI_CHN = 0x6e;
+export const CMD_BT_UNPAIR = 0x70;
 /**
  * Our firmware fork only: answers with its build as ASCII, e.g.
  * "1.86-tema.1" (rnode-urns ratspeak/README.md, "Protocol:
@@ -34,6 +47,12 @@ export const LEAVE_BYTE = 0xff;
 export const RESET_BYTE = 0xf8;
 export const RADIO_ON = 0x01;
 export const ERROR_EEPROM_LOCKED = 0x03;
+/** CMD_BT_CTRL payloads. */
+export const BT_OFF = 0x00;
+export const BT_ON = 0x01;
+export const BT_PAIR = 0x02;
+/** CMD_BT_UNPAIR's payload: forget every bonded phone. */
+export const BT_UNPAIR_ALL = 0x01;
 
 /** Board models (Boards.h): the V4 builds report one of these. */
 export const BOARD_HELTEC32_V4 = 0x3f;

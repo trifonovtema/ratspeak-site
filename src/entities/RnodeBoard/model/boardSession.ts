@@ -10,11 +10,20 @@ import { sleep } from "@/shared/lib/sleep.ts";
 
 import {
   detectBoard,
+  readBoardSettings,
   readRunningFirmwareHash,
   readStoredFirmwareHash,
   resetBoard,
   sendFirmwareHash,
+  sendSettingFrames,
 } from "./boardLink.ts";
+import {
+  differingSettings,
+  expectedBoardSettings,
+  planBoardSettings,
+  type BoardSettings,
+  type BoardSettingsChange,
+} from "./boardSettings.ts";
 
 /**
  * Port picker filter: the Heltec V4 is on USB through the ESP32-S3 itself
@@ -161,4 +170,43 @@ export const storeFirmwareHash = async (
     throw new BoardError("hash-not-kept");
   }
   return { runningMatches };
+};
+
+export interface ApplySettingsResult {
+  /** The settings read back from the board afterwards. */
+  settings: BoardSettings;
+  /** The settings the board did not keep; empty when all were saved. */
+  notKept: Array<keyof BoardSettings>;
+  /** How many times the board restarted on the way. */
+  restarts: number;
+}
+
+/**
+ * Sends what differs between `current` and `change`, then reads the
+ * settings back. The settings that restart the board go last, one at a
+ * time, with a reconnect after each (it drops off USB while it restarts).
+ */
+export const applyBoardSettings = async (
+  session: BoardSession,
+  current: BoardSettings,
+  change: BoardSettingsChange,
+): Promise<ApplySettingsResult> => {
+  const options = { timeScale: session.timeScale };
+  const plan = planBoardSettings(current, change);
+  await sendSettingFrames(session.link, plan.live, options);
+  for (const frame of plan.restarting) {
+    await sendSettingFrames(session.link, [frame], options);
+    await sleep(Math.max(1, Math.round(1500 * session.timeScale)));
+    await session.connect();
+  }
+  const settings = await readBoardSettings(session.link, options);
+  if (!settings) throw new BoardError("board-silent", "no settings reply");
+  return {
+    settings,
+    notKept: differingSettings(
+      expectedBoardSettings(current, change),
+      settings,
+    ),
+    restarts: plan.restarting.length,
+  };
 };

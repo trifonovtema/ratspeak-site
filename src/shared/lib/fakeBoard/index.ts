@@ -1,5 +1,6 @@
 export {
   createFakeSerialApi,
+  FAKE_BT_PIN,
   FAKE_OLD_FIRMWARE_HASH,
   FakeBoard,
   FakeSerialPort,
