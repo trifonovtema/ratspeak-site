@@ -18,6 +18,8 @@ const QUESTIONS = [
   "radio",
   "legal",
   "pairing",
+  "settings",
+  "wifi",
   "privacy",
 ] as const;
 

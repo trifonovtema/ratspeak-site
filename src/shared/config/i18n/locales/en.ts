@@ -71,8 +71,8 @@ export const en = {
         text: "The boards talk over LoRa and keep passing on other people's messages, even when their own phone is away.",
       },
       offline: {
-        title: "Text and voice messages",
-        text: "About 3.9 kbit/s on air: enough for text and short voice messages, not for live calls.",
+        title: "Text, voice and radio calls",
+        text: "About 3.9 kbit/s on air: enough for text, voice messages and a Radio call, where one person talks at a time like on a walkie-talkie. Ordinary calls need Wi-Fi or the internet.",
       },
     },
     stepsTitle: "Get started",
@@ -85,7 +85,7 @@ export const en = {
   },
   flash: {
     title: "Flash a Heltec V4 board",
-    lead: "Install or update the Ratspeak firmware on a Heltec WiFi LoRa 32 V4 straight from the browser, over a USB cable.",
+    lead: "Install or update the Ratspeak firmware on a Heltec WiFi LoRa 32 V4 and change the board's settings, straight from the browser, over a USB cable.",
     release: {
       title: "Firmware",
       details:
@@ -520,11 +520,19 @@ export const en = {
       },
       legal: {
         q: "Is this legal to use?",
-        a: "In the EU the 868.7–869.2 MHz band allows 25 mW and 0.1 % of the time on air. Rules differ between countries: check yours. The node announces itself every 20 minutes to stay within the limit.",
+        a: "In the EU the 868.7–869.2 MHz band allows 25 mW and 0.1 % of the time on air, that is 3.6 seconds an hour. Rules differ between countries: check yours. The node announces itself every 20 minutes to stay within the limit, and text messages fit easily; voice messages and Radio calls stay on air much longer and can go over it.",
       },
       pairing: {
         q: "How do I pair the app with the board?",
         a: "In Ratspeak: Interfaces → add an RNode → pick the board (“RNode XXXX”) → type the six-digit code the board shows. A board serves one app at a time.",
+      },
+      settings: {
+        q: "How do I change the board's settings without its button?",
+        a: "On the Flash page: connect the board (step 1), then under “Board settings” press “Read settings”, change what you need and save. The screen, Bluetooth (including pairing), WiFi, interference avoidance and the radio are there. URNS, Transport, the messenger name, GNSS and the time zone are still only in the board's menu.",
+      },
+      wifi: {
+        q: "Can I set the board up over its WiFi?",
+        a: "No: the board has no settings page. Its WiFi only lets Reticulum on a computer use the board as an interface (TCP port 7633), and a browser cannot reach that from this site. Set up WiFi under “Board settings” over USB; an access point should get a password, or anyone nearby can control the board.",
       },
       privacy: {
         q: "Does this site send anything from my computer?",

@@ -3,13 +3,21 @@
 The public site of an **unofficial** build based on
 [Reticulum](https://reticulum.network), [Ratspeak](https://github.com/ratspeak/Ratspeak)
 and URNS (RNode firmware). The official projects do not make or endorse it.
-It does two things:
+It does three things:
 
 - **Flash a Heltec WiFi LoRa 32 V4** from the browser (Web Serial and
   esptool-js, desktop Chrome or Edge): update the firmware keeping settings
   and Bluetooth pairings, or install fresh after erasing everything, then
   store the firmware hash and check the board, as the firmware fork's
   `make rs-flash` / `make rs-bootstrap` do.
+- **Set a connected board up** without its button: Board settings on the
+  Flash page reads the screen, Bluetooth, WiFi and interference-avoidance
+  settings from the board's EEPROM dumps (`ROM_READ`, `CFG_READ`) and
+  saves the changed ones with the firmware's setting commands, reading
+  them back to check; it also starts Bluetooth pairing, forgets paired
+  phones and saves custom LoRa radio values. What the firmware cannot set
+  over USB (URNS, Transport, the messenger name, GNSS, the time zone)
+  stays in the board's menu.
 - **Download the apps**: the Android APK and the macOS app, served by the
   site itself with a GitHub Release mirror, with install help; iPhone is
   explained (TestFlight later).
@@ -466,15 +474,22 @@ display shows the signed-device logo.
    should come online at 14 dBm.
 7. **Board tools**: "Apply standard settings" (board restarts), "Store
    firmware hash" (board restarts, no error); no port picker for either.
-8. **Errors**: connect the Ratspeak app over Bluetooth, then Connect:
+8. **Board settings**: "Read settings", then change the brightness and
+   the screen timeout and save: the board's screen follows at once and
+   the page says "Saved". Change the rotation: the board restarts and
+   comes back on its own. WiFi: own access point with a name and a
+   password of 8+ characters, save, and the network should appear on a
+   phone (no internet, 10.0.0.1). "Start pairing": the PIN on the page
+   (or on the screen) pairs a phone. Set WiFi off again afterwards.
+9. **Errors**: connect the Ratspeak app over Bluetooth, then Connect:
    expect the card's "does not answer" with the advice to disconnect the
    app; disconnect it and "Check again". Pull the cable mid-write: expect
    "disconnected", then Connect and flash again.
-9. **Log**: after these, the log should hold esptool's real output (one
-   "Writing at" line per image, the chip, the MD5 checks), each probe's
-   answers and the failures once each; Download and Copy should give the
-   same lines, and the .txt should have no full MAC (`MAC: xx:xx:xx` after
-   the maker part).
+10. **Log**: after these, the log should hold esptool's real output (one
+    "Writing at" line per image, the chip, the MD5 checks), each probe's
+    answers and the failures once each; Download and Copy should give the
+    same lines, and the .txt should have no full MAC (`MAC: xx:xx:xx` after
+    the maker part).
 
 ## Licenses
 
