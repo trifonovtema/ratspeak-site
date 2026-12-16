@@ -10,7 +10,7 @@ const NAV = [
   [AppRoutes.HOME, "app.nav.home"],
   [AppRoutes.FLASH, "app.nav.flash"],
   [AppRoutes.DOWNLOADS, "app.nav.downloads"],
-  [AppRoutes.NETWORK, "app.nav.join"],
+  [AppRoutes.NETWORK, "app.nav.network"],
   [AppRoutes.HELP, "app.nav.help"],
 ] as const;
 

@@ -25,7 +25,7 @@ export const ru: Translation<typeof en> = {
       home: "Главная",
       flash: "Прошивка платы",
       downloads: "Загрузки",
-      join: "Подключиться к сети",
+      network: "Подключиться к сети",
       help: "Помощь",
     },
     language: {
@@ -868,6 +868,7 @@ export const ru: Translation<typeof en> = {
       privateNetwork:
         "Это частная сеть с паролем; Ratspeak покажет пароль перед применением.",
       inbox: "Offline Inbox «{{name}}»",
+      inboxUnnamed: "Offline Inbox",
       inboxAuto: "Offline Inbox, выбранный автоматически",
       inboxText:
         "Этот узел хранит сообщения для вас, пока вы не в сети, и отдаёт их, когда вы появитесь. Сообщения зашифрованы: узел их не прочитает.",

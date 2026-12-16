@@ -535,4 +535,6 @@ The Network page shares one Ratspeak setup code
 (`src/shared/config/networkSetup.ts`): to change it, make a new one in
 Ratspeak (Settings → Network → Share setup → Copy link) and paste it there.
 The page lists what the code holds by decoding it, and the QR is drawn from
-it at build time, so neither can drift from the code.
+it at build time, so neither can drift from the code. The page's texts describe today's
+code in words ("my server", "two switches"); `setupCode.test.ts` pins that
+code, so a new one fails the tests until the texts are read again.

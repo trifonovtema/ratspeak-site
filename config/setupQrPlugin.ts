@@ -15,7 +15,8 @@ const ID = "virtual:network-setup-qr";
 const RESOLVED = `\0${ID}`;
 
 export const setupQrModule = async (text: string): Promise<string> => {
-  const options = { errorCorrectionLevel: "M", margin: 2 } as const;
+  // A 4-module quiet zone, as the app draws its own QR codes.
+  const options = { errorCorrectionLevel: "M", margin: 4 } as const;
   const svg = await QRCode.toString(text, { ...options, type: "svg" });
   const png = await QRCode.toDataURL(text, { ...options, width: 768 });
   const svgUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;

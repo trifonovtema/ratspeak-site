@@ -16,8 +16,8 @@ import {
   type ReleaseManifest,
 } from "@/entities/Release";
 import { useTranslation } from "@/shared/config/i18n";
-import { formatDate } from "@/shared/lib/format.ts";
 import { AppRoutes, RoutePaths } from "@/shared/config/routes.ts";
+import { formatDate } from "@/shared/lib/format.ts";
 import { useDocumentTitle } from "@/shared/lib/hooks/useDocumentTitle.ts";
 import { Link } from "@/shared/lib/router";
 import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";

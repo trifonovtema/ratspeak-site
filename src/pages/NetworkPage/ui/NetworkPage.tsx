@@ -182,9 +182,11 @@ const NetworkPage = () => {
                 <SettingRow
                   icon={<InboxIcon aria-hidden />}
                   title={
-                    inbox.mode === "manual" && inbox.name
-                      ? t("network.contents.inbox", { name: inbox.name })
-                      : t("network.contents.inboxAuto")
+                    inbox.mode === "auto"
+                      ? t("network.contents.inboxAuto")
+                      : inbox.name
+                        ? t("network.contents.inbox", { name: inbox.name })
+                        : t("network.contents.inboxUnnamed")
                   }
                   value={
                     inbox.mode === "manual" && <HashValue value={inbox.node} />
@@ -234,7 +236,13 @@ const NetworkPage = () => {
                 </p>
                 <HashValue value={NETWORK_SETUP_CODE} />
                 <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
-                  {JSON.stringify(raw, null, 2)}
+                  {/* A private network's password stays hidden, as in the app. */}
+                  {JSON.stringify(
+                    raw,
+                    (key: string, value: unknown) =>
+                      key === "ip" ? "•••" : value,
+                    2,
+                  )}
                 </pre>
               </div>
             </details>

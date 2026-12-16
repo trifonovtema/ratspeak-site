@@ -18,7 +18,7 @@ export const en = {
       home: "Home",
       flash: "Flash a board",
       downloads: "Downloads",
-      join: "Join the network",
+      network: "Join the network",
       help: "Help",
     },
     language: {
@@ -862,6 +862,7 @@ export const en = {
       privateNetwork:
         "It is a private network with a password; Ratspeak shows the password before applying.",
       inbox: "Offline Inbox “{{name}}”",
+      inboxUnnamed: "Offline Inbox",
       inboxAuto: "Offline Inbox chosen automatically",
       inboxText:
         "This node holds messages for you while you are offline and hands them over when you are back. They are encrypted: the node can’t read them.",

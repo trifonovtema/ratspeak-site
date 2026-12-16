@@ -18,7 +18,7 @@ describe("setupQrModule", () => {
     // The same QR the library draws for that text: nothing else is encoded.
     const expected = await QRCode.toString(NETWORK_SETUP_CODE, {
       errorCorrectionLevel: "M",
-      margin: 2,
+      margin: 4,
       type: "svg",
     });
     expect(Buffer.from(svg.split(",")[1], "base64").toString()).toBe(expected);
