@@ -2,6 +2,7 @@ import { DownloadsPage } from "@/pages/DownloadsPage";
 import { FlashPage } from "@/pages/FlashPage";
 import { HelpPage } from "@/pages/HelpPage";
 import { HomePage } from "@/pages/HomePage";
+import { NetworkPage } from "@/pages/NetworkPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { AppRoutes, RoutePaths } from "@/shared/config/routes.ts";
 import { BrowserRouter, Route, Switch } from "@/shared/lib/router";
@@ -21,6 +22,9 @@ export const AppRouter = () => (
         </Route>
         <Route path={RoutePaths[AppRoutes.DOWNLOADS]}>
           <DownloadsPage />
+        </Route>
+        <Route path={RoutePaths[AppRoutes.NETWORK]}>
+          <NetworkPage />
         </Route>
         <Route path={RoutePaths[AppRoutes.HELP]}>
           <HelpPage />

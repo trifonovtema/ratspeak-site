@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 
 import { preloadLocalesPlugin } from "./config/preloadLocalesPlugin.ts";
 import { releasesPlugin } from "./config/releasesPlugin.ts";
+import { setupQrPlugin } from "./config/setupQrPlugin.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -20,6 +21,7 @@ export default defineConfig({
     tailwindcss(),
     releasesPlugin(__dirname),
     preloadLocalesPlugin(),
+    setupQrPlugin(),
   ],
   resolve: {
     alias: {

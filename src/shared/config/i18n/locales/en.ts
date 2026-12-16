@@ -18,6 +18,7 @@ export const en = {
       home: "Home",
       flash: "Flash a board",
       downloads: "Downloads",
+      join: "Join the network",
       help: "Help",
     },
     language: {
@@ -80,6 +81,8 @@ export const en = {
       flash:
         "Flash the firmware onto the board from this site (Chrome or Edge on a computer).",
       app: "Install the app on your Android phone or Mac.",
+      network:
+        "Join the network with one code: my server and an inbox for your messages.",
       pair: "In the app, add an RNode interface, pick the board and type the code it shows.",
     },
   },
@@ -789,6 +792,8 @@ export const en = {
     title: "Downloads",
     firmwareVersion: "firmware {{version}}",
     lead: "The Ratspeak app for each device, and the firmware's source code.",
+    afterInstall: "Installed? Join the network with one setup code.",
+    afterInstallLink: "Join the network",
     githubNote:
       "Files download from this site. Each also has a mirror in the project's GitHub releases. Compare the SHA-256 if you want to be sure a file is intact.",
     android: {
@@ -831,6 +836,60 @@ export const en = {
       title: "License",
       text: "Ratspeak is distributed under the Reticulum License. It allows free use, copying and changes, but forbids using the software in systems meant to harm people, and in creating AI or machine-learning training data. Its copyright and license notice must accompany every copy.",
       button: "Read the license",
+    },
+  },
+  network: {
+    title: "Join the network",
+    lead: "One code sets Ratspeak up for our network: my server, a mailbox that holds your messages and two handy options. Apply it to see me and the others in the network and write to them, even without a radio board.",
+    code: {
+      title: "Setup code",
+      text: "On a phone with Ratspeak, tap Open in Ratspeak. At a computer, scan the QR with Ratspeak on your phone.",
+      qrAlt: "Ratspeak setup QR code",
+      open: "Open in Ratspeak",
+      copy: "Copy link",
+      copied: "Link copied",
+      copyFailed:
+        "Couldn’t copy. Open “Everything in this code” below and copy the link from there.",
+      save: "Save QR",
+    },
+    contents: {
+      title: "What the code holds",
+      lead: "This and nothing else: Ratspeak shows you the same list before it changes anything.",
+      server: "Server “{{name}}”",
+      serverUnnamed: "Server",
+      serverText:
+        "Ratspeak reaches the Reticulum network through it over the internet, so you see the others in the network and can write to them without a radio board.",
+      privateNetwork:
+        "It is a private network with a password; Ratspeak shows the password before applying.",
+      inbox: "Offline Inbox “{{name}}”",
+      inboxAuto: "Offline Inbox chosen automatically",
+      inboxText:
+        "This node holds messages for you while you are offline and hands them over when you are back. They are encrypted: the node can’t read them.",
+      keepTryingOn: "Keep trying to send: on",
+      keepTryingOff: "Keep trying to send: off",
+      keepTryingText:
+        "A message that didn’t go through is retried for up to 24 hours.",
+      mapOn: "Map page: on",
+      mapOff: "Map page: off",
+      mapText:
+        "Shows people who share their location with you. Your own location is sent only if you turn sharing on yourself.",
+      privacy:
+        "The code holds no keys, passwords or messages: only a server address, a node address and two switches. The server sees when your device is online and its IP address, not what you write: messages are encrypted from sender to recipient. Apply codes only from people you trust.",
+      raw: "Everything in this code",
+      rawText: "The link is the settings above as JSON, in base64:",
+    },
+    apply: {
+      title: "How to apply it",
+      install: "Install Ratspeak on an Android phone or a Mac.",
+      open: "Open the code in Ratspeak, whichever way suits you:",
+      openLink: "on a phone, with Open in Ratspeak on this page;",
+      openScan:
+        "in Ratspeak, go to Settings → Network → Set up from a code and scan the QR on this page from another screen;",
+      openFile:
+        "on the same screen you can also choose the saved QR picture or paste the copied link.",
+      review:
+        "Ratspeak opens “Settings from a code” with the list; what you already have is marked “Already set”. Untick anything you don’t want and tap Apply.",
+      done: "Done: Ratspeak connects to the server. You can change it all later: servers on the Network page, the Offline Inbox in Settings → Offline Inbox, Keep trying to send in Settings → General.",
     },
   },
   help: {

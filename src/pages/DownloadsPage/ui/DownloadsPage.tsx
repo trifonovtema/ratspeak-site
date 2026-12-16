@@ -2,6 +2,7 @@ import {
   AppleIcon,
   DownloadIcon,
   FileCodeIcon,
+  QrCodeIcon,
   ScaleIcon,
   SmartphoneIcon,
 } from "lucide-react";
@@ -16,7 +17,10 @@ import {
 } from "@/entities/Release";
 import { useTranslation } from "@/shared/config/i18n";
 import { formatDate } from "@/shared/lib/format.ts";
+import { AppRoutes, RoutePaths } from "@/shared/config/routes.ts";
 import { useDocumentTitle } from "@/shared/lib/hooks/useDocumentTitle.ts";
+import { Link } from "@/shared/lib/router";
+import { Alert, AlertDescription } from "@/shared/ui/alert.tsx";
 import { Badge } from "@/shared/ui/badge.tsx";
 import { Button } from "@/shared/ui/button.tsx";
 import {
@@ -202,6 +206,21 @@ const DownloadsPage = () => {
           )}
         </Card>
       </div>
+
+      <Alert data-testid="downloads-join">
+        <QrCodeIcon aria-hidden />
+        <AlertDescription>
+          <p>
+            {t("downloads.afterInstall")}{" "}
+            <Link
+              className="font-medium underline underline-offset-4"
+              to={RoutePaths[AppRoutes.NETWORK]}
+            >
+              {t("downloads.afterInstallLink")}
+            </Link>
+          </p>
+        </AlertDescription>
+      </Alert>
 
       <Card data-testid="download-license">
         <CardHeader>

@@ -519,14 +519,20 @@ imports only layers below it, and another slice only through its
 ```
 src/
   app/        entry, router, providers (devices: Web Serial + esptool-js, or the simulated board)
-  pages/      Home, Flash, Downloads, Help, NotFound (lazy)
+  pages/      Home, Flash, Downloads, Network (setup code), Help, NotFound (lazy)
   widgets/    AppHeader, AppFooter, FlashWizard
   features/   FlashFirmware (plan, runner, state, UI), BoardTools, BoardLog (log panel, copy, download), SwitchLanguage
   entities/   Release (manifest, latest.json, verified downloads), RnodeBoard (KISS commands, device info, radio, board session)
-  shared/     config (env, i18n with en/ru, routes), lib (kiss, md5, serial, esptool, fakeBoard, browser support, boardLog), ui (shadcn)
-config/       Vite plugin serving release/out and the e2e fixtures
+  shared/     config (env, i18n with en/ru, routes, networkSetup), lib (kiss, md5, serial, esptool, fakeBoard, browser support, boardLog), ui (shadcn)
+config/       Vite plugins: release/out and the e2e fixtures; the Network page's QR, drawn at build time
 e2e/          Playwright specs and the fixture release
 scripts/      release.sh, ensure_playwright_browsers.sh
 docker/       nginx config for the image
 infra/ansible deploy next to tema-slalom
 ```
+
+The Network page shares one Ratspeak setup code
+(`src/shared/config/networkSetup.ts`): to change it, make a new one in
+Ratspeak (Settings → Network → Share setup → Copy link) and paste it there.
+The page lists what the code holds by decoding it, and the QR is drawn from
+it at build time, so neither can drift from the code.

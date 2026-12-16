@@ -90,6 +90,14 @@ const HomePage = () => {
               {t("home.steps.app")}
             </Link>
           </li>
+          <li>
+            <Link
+              className="underline underline-offset-4"
+              to={RoutePaths[AppRoutes.NETWORK]}
+            >
+              {t("home.steps.network")}
+            </Link>
+          </li>
           <li>{t("home.steps.pair")}</li>
         </ol>
       </section>

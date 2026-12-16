@@ -8,3 +8,9 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** The Join the network page's setup code as QR pictures (config/setupQrPlugin.ts). */
+declare module "virtual:network-setup-qr" {
+  export const svg: string;
+  export const png: string;
+}
