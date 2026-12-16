@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "version": "v2026.12.16.3",
+  "date": "2026-12-16T17:47:08Z",
+  "firmware": {
+    "env": "heltec32v4pa_urns",
+    "chip": "ESP32-S3",
+    "version": "1.86",
+    "forkVersion": "1.86-tema.2",
+    "commit": "3012beb99d69f115b033334807dfeb25653afd67",
+    "baudRate": 921600,
+    "appHash": "fe92fb0cab17fcc50033af5878146f700b627f34c226a2466a7fd4cdeec64fb2",
+    "files": [
+      {
+        "name": "bootloader.bin",
+        "url": "bootloader.bin",
+        "size": 22272,
+        "sha256": "ed1d409c2d4c9fb89ce354a553358a664da7663ff9ae045b70e62612214f07c1",
+        "role": "bootloader",
+        "offset": "0x0"
+      },
+      {
+        "name": "partitions.bin",
+        "url": "partitions.bin",
+        "size": 3072,
+        "sha256": "a6381a01de87ebcb82efda4679e34cd1fd44c722ff2e4eecb862205bea903432",
+        "role": "partitions",
+        "offset": "0x8000"
+      },
+      {
+        "name": "boot_app0.bin",
+        "url": "boot_app0.bin",
+        "size": 8192,
+        "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0",
+        "role": "boot_app0",
+        "offset": "0xe000"
+      },
+      {
+        "name": "firmware.bin",
+        "url": "firmware.bin",
+        "size": 2532128,
+        "sha256": "69510fbcf4228724d8021a37498a05ae70de91ef9bc345d31f51dc8b22b6b773",
+        "role": "app",
+        "offset": "0x10000"
+      }
+    ],
+    "source": {
+      "name": "rnode-urns-3012beb99d69-source.tar.gz",
+      "url": "/files/v2026.12.16.3/rnode-urns-3012beb99d69-source.tar.gz",
+      "size": 33935155,
+      "sha256": "d52aab72f481a1b3076cc4fb3d7a816586b68d01337d16cad9def5dbbf6aaba5",
+      "mirror": "https://github.com/trifonovtema/ratspeak-site/releases/download/v2026.12.16.3/rnode-urns-3012beb99d69-source.tar.gz"
+    }
+  },
+  "apps": [
+    {
+      "name": "Tema-Ratspeak-1.1.1-tema.7.apk",
+      "url": "/files/v2026.12.16.3/Tema-Ratspeak-1.1.1-tema.7.apk",
+      "size": 47852803,
+      "sha256": "092068e27478bb4981e7bfd26e758d7cd34e5e384b65c806605113bfb7dbf82a",
+      "mirror": "https://github.com/trifonovtema/ratspeak-site/releases/download/v2026.12.16.3/Tema-Ratspeak-1.1.1-tema.7.apk",
+      "platform": "android",
+      "variant": "release",
+      "version": "1.1.1",
+      "forkVersion": "1.1.1-tema.7",
+      "commit": "adece1e3bd6a7c14895e59911742b2105d818821"
+    },
+    {
+      "name": "Tema-Ratspeak-1.1.1-tema.7-macos.zip",
+      "url": "/files/v2026.12.16.3/Tema-Ratspeak-1.1.1-tema.7-macos.zip",
+      "size": 19967995,
+      "sha256": "1b25b4a97bbbf7d286aa8b9bcd0da4539e72d6cce154377c5c236eb605d7c045",
+      "mirror": "https://github.com/trifonovtema/ratspeak-site/releases/download/v2026.12.16.3/Tema-Ratspeak-1.1.1-tema.7-macos.zip",
+      "platform": "macos",
+      "variant": "release",
+      "version": "1.1.1",
+      "forkVersion": "1.1.1-tema.7",
+      "commit": "adece1e3bd6a7c14895e59911742b2105d818821"
+    }
+  ],
+  "notices": [
+    {
+      "name": "Ratspeak-LICENSE.txt",
+      "url": "/files/v2026.12.16.3/Ratspeak-LICENSE.txt",
+      "size": 1507,
+      "sha256": "ca73a902fa4fdf19a65c29c44683ca24ee524de6931152e3b55b9ef56beb78db",
+      "mirror": "https://github.com/trifonovtema/ratspeak-site/releases/download/v2026.12.16.3/Ratspeak-LICENSE.txt"
+    }
+  ]
+}
