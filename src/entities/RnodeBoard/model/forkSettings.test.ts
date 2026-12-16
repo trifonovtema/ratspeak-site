@@ -344,6 +344,23 @@ describe("boardSettingsProblems for the menu-only settings", () => {
     );
   });
 
+  it("counts only what differs from the board, given the board's settings", () => {
+    // A stamp value set another way (the app's DestStamps allows up to 100).
+    const board = withFork({ stampDestinationValue: 5000 });
+    expect(
+      boardSettingsProblems(asChange(board, { displayBrightness: 10 }), board),
+    ).toEqual([]);
+    expect(
+      boardSettingsProblems(
+        asChange(board, { stampDestinationValue: 5005 }),
+        board,
+      ),
+    ).toEqual(["stampDestinationValue"]);
+    expect(
+      boardSettingsProblems(asChange(board, { messengerName: " " }), board),
+    ).toEqual(["messengerNameMissing"]);
+  });
+
   it("takes only the board's intervals and UTC-12 to UTC+14", () => {
     expect(
       boardSettingsProblems(asChange(current, { gnssInterval: 120 })),
@@ -422,6 +439,29 @@ describe("the menu-only settings on a board", () => {
     const settings = await readBoardSettings(session.link, options);
     expect(settings).toMatchObject(NO_FORK_SETTINGS);
     expect(settings?.displayBrightness).toBe(255);
+    await session.close();
+  });
+
+  it("stops at a write the board refuses and names the setting", async () => {
+    const { board, session } = setup();
+    await session.connect();
+    const before = (await readBoardSettings(session.link, options))!;
+    // Not a 0.05 step: the board refuses the whole write.
+    const saving = applyBoardSettings(
+      session,
+      before,
+      asChange(before, { messageRetries: 2, stampDestinationCost: 2352 }),
+    );
+    await expect(saving).rejects.toMatchObject({
+      code: "settings-refused",
+      message: expect.stringContaining("stampDestinationCost") as string,
+    });
+    const after = (await readBoardSettings(session.link, options))!;
+    expect(after.messageRetries).toBe(before.messageRetries);
+    // One write, and no second try.
+    expect(
+      forkFrames(board).filter(({ payload }) => payload[0] === 0x01),
+    ).toHaveLength(1);
     await session.close();
   });
 

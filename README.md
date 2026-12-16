@@ -15,11 +15,15 @@ It does three things:
   settings from the board's EEPROM dumps (`ROM_READ`, `CFG_READ`) and
   saves the changed ones with the firmware's setting commands, reading
   them back to check; it also starts Bluetooth pairing, forgets paired
-  phones and saves custom LoRa radio values. URNS, Transport, the
-  messenger name, GNSS and the time zone go through our firmware's
+  phones and saves custom LoRa radio values, and the WiFi static address
+  (`CMD_WIFI_IP`/`NM`/`GW`/`DNS`). The settings only the board's menu set
+  (the URNS node, the Messenger, network stamps, the other Bluetooth and
+  radio switches, GNSS and the clock) go through our firmware's
   `CMD_FORK_SETTINGS` (0xEE, from 1.86-tema.2; rnode-urns
-  `ratspeak/README.md`); on older firmware they stay in the board's menu
-  and the form says so.
+  `ratspeak/README.md`), which also runs the menu's clock sync and radio
+  clear and reads a status card; on older firmware they stay in the
+  board's menu and the form says so. Every setting explains itself under
+  "More".
 - **Download the apps**: the Android APK and the macOS app, served by the
   site itself with a GitHub Release mirror, with install help; iPhone is
   explained (TestFlight later).

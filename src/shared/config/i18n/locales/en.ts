@@ -242,6 +242,8 @@ export const en = {
         "The firmware is installed, but the radio did not start, so the radio settings were not saved. Unplug the board, plug it in again and use “Apply standard settings” below.",
       hashNotKept:
         "The board did not keep the firmware hash. Disconnect any app from it and use “Store firmware hash” below.",
+      settingsRefused:
+        "The board refused one of the settings and saved none of them. Read the settings again and retry; the details below name the refused setting and why.",
       unknown: "Something unexpected went wrong.",
     },
   },
@@ -617,7 +619,7 @@ export const en = {
         "The transmit power in dBm, 0 to 28 (the Heltec V4 has an amplifier). +3 dB doubles the power; +6 dB roughly doubles the range over open ground.\n\nExample: 14 dBm is 25 mW, 17 dBm 50 mW, 20 dBm 100 mW, 27 dBm 500 mW. In Europe, 868.7–869.2 MHz allows 25 mW (14 dBm) including the antenna's gain.\n\nTip: the network's standard is 14 dBm. More power drains the battery faster and heats the board. Boards in a network do not need the same power.",
       urns: "URNS is a Reticulum node right on the board, with its own path table and messenger. With it the board works on its own, without a phone or a computer: it receives and relays packets and keeps and sends messages.\n\nOff, the board is a plain RNode: a radio that an app or Reticulum on a computer drives. The node, messenger and stamp settings are then not available.\n\nExample: both a board on a roof serving as a repeater and a board in your pocket serving as a standalone messenger need URNS.\n\nThe board reads this at startup, so a change restarts it.",
       transport:
-        "A Reticulum transport node relays other nodes' announces, path requests and packets, linking up nodes that cannot hear each other directly. Without Transport the board serves only itself.\n\nExample: two boards at opposite ends of a village cannot hear each other, but a board on the water tower hears both: that one needs Transport.\n\nTip: in this network Transport is on by default on every board. Be sure to keep it on for fixed boards placed high and not running on a battery. Turning Transport off also turns off answering probes. The board reads this at startup, so a change restarts it.",
+        "A Reticulum transport node relays other nodes' announces, path requests and packets, linking up nodes that cannot hear each other directly. Without Transport the board serves only itself.\n\nExample: two boards at opposite ends of a village cannot hear each other, but a board on the water tower hears both: that one needs Transport.\n\nTip: this network's firmware turns Transport on at the first start after flashing. Be sure to keep it on for fixed boards placed high and not running on a battery. Turning Transport off also turns off answering probes. The board reads this at startup, so a change restarts it.",
       probeDestination:
         "The board answers probe packets: on a computer with Reticulum, rnprobe shows whether a packet reaches the board, through how many nodes, and how long the answer takes.\n\nIt works only together with Transport: without Transport such a node crashes, so the board and the site do not let you turn it on. The answers take a little airtime.\n\nTip: turn it on while you test the link to the board; otherwise it can be off. The board reads this at startup, so a change restarts it.",
       linkMtuDiscovery:

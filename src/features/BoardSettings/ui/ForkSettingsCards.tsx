@@ -221,7 +221,10 @@ export const NodeCard = (props: ForkCardProps) => {
                   )}{" "}
                   {t("boardSettings.node.pinOnBoard")}
                 </p>
-                <More topic="pinProtection" />
+                <More
+                  topic="pinProtection"
+                  label={t("boardSettings.names.pinProtection")}
+                />
               </div>
             )}
           </>
@@ -717,7 +720,7 @@ export const TimeCard = ({
               <p className="text-xs text-muted-foreground">
                 {t("boardSettings.gnss.setClockHint")}
               </p>
-              <More topic="setClock" />
+              <More topic="setClock" label={t("boardSettings.gnss.setClock")} />
               <div aria-live="polite" className="flex flex-col gap-2">
                 <ActionResult state={state} action="syncNtp" />
                 <ActionResult state={state} action="syncGnss" />

@@ -85,7 +85,10 @@ export const NO_FORK_SETTINGS = Object.fromEntries(
   FORK_SETTING_KEYS.map((field) => [field, null]),
 ) as ForkSettings;
 
-/** The Heltec V4's GNSS update intervals in seconds (GNSS.h presets). */
+/**
+ * The Heltec V4's GNSS update intervals in seconds (GNSS.h presets). Other
+ * boards offer other lists (their READ key 0x05); this site serves the V4.
+ */
 export const GNSS_INTERVALS = [0, 60, 300, 900, 3600] as const;
 /** The Messenger's auto-announce and sync intervals (Messenger.h presets), seconds. */
 export const ANNOUNCE_INTERVALS = [
@@ -166,6 +169,10 @@ const decode = (type: FieldType, value: Uint8Array) => {
 const FIELD_BY_KEY = new Map<number, ForkField>(
   FORK_SETTING_KEYS.map((field) => [FORK_FIELDS[field].key, field]),
 );
+
+/** The setting a TLV key carries, as named here; undefined for an unknown key. */
+export const forkFieldOfKey = (key: number): ForkField | undefined =>
+  FIELD_BY_KEY.get(key);
 
 /** [key, length, value] TLVs from `start`; null when one is cut off. */
 const readTlvs = (
@@ -340,8 +347,15 @@ const isStamp = (value: number, max: number) =>
   inRange(value, 0, max) && value % STAMP_STEP === 0;
 
 /** What the board would refuse in `change`, checked as ForkSettings.h does. */
+/**
+ * What is wrong with `change`. Given `current` (what the board has), only
+ * the settings that differ from it count: a value the board reports that
+ * this site would not send (set some other way) blocks nothing, since
+ * only changed settings are written.
+ */
 export const forkSettingsProblems = (
   change: ForkSettings,
+  current?: ForkSettings,
 ): ForkSettingsProblem[] => {
   const problems: ForkSettingsProblem[] = [];
   const oneOf = (value: number | null, list: readonly number[]) =>
@@ -404,7 +418,23 @@ export const forkSettingsProblems = (
     if (lines.some((line) => hasControlCharacter(line)))
       problems.push("presetsChars");
   }
-  return problems;
+  if (!current) return problems;
+  const changed = new Set<ForkField>(changedForkFields(current, change));
+  return problems.filter((problem) =>
+    problem === "probeNeedsTransport"
+      ? changed.has("probeDestination") || changed.has("transport")
+      : changed.has(PROBLEM_FIELD[problem] ?? (problem as ForkField)),
+  );
+};
+
+/** The setting behind a problem whose name is not the setting's own. */
+const PROBLEM_FIELD: Partial<Record<ForkSettingsProblem, ForkField>> = {
+  messengerNameMissing: "messengerName",
+  messengerNameLong: "messengerName",
+  messengerNameChars: "messengerName",
+  presetsTooMany: "presets",
+  presetsLong: "presets",
+  presetsChars: "presets",
 };
 
 /** ACTION codes (ForkSettings.h FS_ACT_*). */

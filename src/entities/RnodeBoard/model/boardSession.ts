@@ -17,7 +17,10 @@ import {
   sendFirmwareHash,
   sendSettingFrames,
   syncBoard,
+  writeForkSettings,
 } from "./boardLink.ts";
+import { forkFieldOfKey } from "./forkSettings.ts";
+import { CMD_FORK_SETTINGS } from "./protocol.ts";
 import {
   differingSettings,
   expectedBoardSettings,
@@ -40,7 +43,9 @@ export type BoardErrorCode =
   /** The board runs other firmware than the one just written. */
   | "firmware-mismatch"
   /** The stored hash read back differs from the one sent. */
-  | "hash-not-kept";
+  | "hash-not-kept"
+  /** The board refused a CMD_FORK_SETTINGS WRITE and saved none of it. */
+  | "settings-refused";
 
 export class BoardError extends Error {
   readonly code: BoardErrorCode;
@@ -199,6 +204,14 @@ export interface ApplySettingsResult {
  * (wifi_remote_init()) before the next frame is read.
  */
 const SETTLE_MS = 8_000;
+/** ForkSettings.h FS_ST_* in words, for the error's details. */
+const FORK_WRITE_STATUS: Partial<Record<number, string>> = {
+  1: "bad value",
+  2: "not on this board",
+  3: "not available now",
+  4: "cut-off frame",
+};
+
 /** How long a board takes to drop off USB after a setting that restarts it. */
 const RESTART_DROP_MS = 5_000;
 
@@ -214,8 +227,26 @@ export const applyBoardSettings = async (
 ): Promise<ApplySettingsResult> => {
   const options = { timeScale: session.timeScale };
   const plan = planBoardSettings(current, change);
+  /**
+   * The fork WRITE answers: a refusal stops here (the board saved none of
+   * it) instead of showing up later as settings not kept. True when the
+   * board said it restarts.
+   */
+  const fork = async (payload: Uint8Array) => {
+    const reply = await writeForkSettings(session.link, payload, options);
+    if (!reply)
+      throw new BoardError("board-silent", "no reply to the settings write");
+    if (!reply.saved)
+      throw new BoardError(
+        "settings-refused",
+        `refused ${forkFieldOfKey(reply.key) ?? "an unknown setting"} (key 0x${reply.key.toString(16).padStart(2, "0")}, ${FORK_WRITE_STATUS[reply.status] ?? `status ${reply.status}`})`,
+      );
+    return reply.restarts;
+  };
   if (plan.live.length > 0) {
-    await sendSettingFrames(session.link, plan.live, options);
+    for (const [command, payload] of plan.live)
+      if (command === CMD_FORK_SETTINGS) await fork(payload);
+      else await sendSettingFrames(session.link, [[command, payload]], options);
     // A restart must not cut the board off in the middle of storing them.
     const settled = await syncBoard(session.link, {
       ...options,
@@ -226,7 +257,11 @@ export const applyBoardSettings = async (
   }
   let restarts = 0;
   for (const frame of plan.restarting) {
-    await sendSettingFrames(session.link, [frame], options);
+    const [command, payload] = frame;
+    // planBoardSettings() expected a restart; the board knows for sure.
+    if (command === CMD_FORK_SETTINGS) {
+      if (!(await fork(payload))) continue;
+    } else await sendSettingFrames(session.link, [frame], options);
     // drot_conf_save() does not restart for a first rotation of 0 (it
     // counts a never-set rotation as 0), and the screen keeps the board's
     // default until it does: then restart it here.

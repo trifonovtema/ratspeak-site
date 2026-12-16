@@ -23,6 +23,7 @@ const ERROR_KEYS = {
   "board-silent": "flash.errors.boardSilent",
   "firmware-mismatch": "flash.errors.firmwareMismatch",
   "hash-not-kept": "flash.errors.hashNotKept",
+  "settings-refused": "flash.errors.settingsRefused",
   unknown: "flash.errors.unknown",
 } as const satisfies Record<BoardErrorCode | "unknown", string>;
 

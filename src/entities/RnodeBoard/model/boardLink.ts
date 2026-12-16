@@ -63,6 +63,7 @@ import {
   FORK_SETTINGS_ACTION,
   FORK_SETTINGS_READ,
   FORK_SETTINGS_STATUS,
+  FORK_SETTINGS_WRITE,
 } from "./protocol.ts";
 import {
   invalidRadioSettings,
@@ -469,6 +470,37 @@ export const readBoardStatus = async (
     1000,
   );
   return reply ? parseBoardStatus(reply.payload) : null;
+};
+
+/** The board's answer to a CMD_FORK_SETTINGS WRITE. */
+export type ForkWriteReply =
+  | { saved: true; restarts: boolean }
+  /** `status` is the firmware's FS_ST_* code, `key` the refused TLV's key. */
+  | { saved: false; status: number; key: number };
+
+/**
+ * Sends a CMD_FORK_SETTINGS WRITE (from forkSettingsWrite()) and waits for
+ * its reply: saved, and whether the board now restarts, or the key it
+ * refused (it then saved nothing). null when the board did not answer.
+ */
+export const writeForkSettings = async (
+  link: SerialLink,
+  payload: Uint8Array,
+  options: LinkOptions = {},
+): Promise<ForkWriteReply | null> => {
+  const reply = await request(
+    link,
+    CMD_FORK_SETTINGS,
+    payload,
+    (frame) =>
+      frame.payload.length >= 3 && frame.payload[0] === FORK_SETTINGS_WRITE,
+    options,
+  );
+  if (!reply) return null;
+  const [, status, detail] = reply.payload;
+  return status === 0
+    ? { saved: true, restarts: detail === 1 }
+    : { saved: false, status, key: detail };
 };
 
 /**

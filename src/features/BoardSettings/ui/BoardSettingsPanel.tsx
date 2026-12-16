@@ -53,6 +53,7 @@ const ERROR_KEYS = {
   "board-silent": "flash.errors.boardSilent",
   "firmware-mismatch": "flash.errors.firmwareMismatch",
   "hash-not-kept": "flash.errors.hashNotKept",
+  "settings-refused": "flash.errors.settingsRefused",
   unknown: "flash.errors.unknown",
 } as const satisfies Record<BoardErrorCode | "unknown", string>;
 
@@ -140,7 +141,18 @@ const SettingsForm = ({
   const set = <K extends keyof BoardSettingsChange>(
     key: K,
     value: BoardSettingsChange[K],
-  ) => setEdits((previous) => ({ ...previous, [key]: value }));
+  ) =>
+    setEdits((previous) => ({
+      ...previous,
+      [key]: value,
+      // Probe Destination works only with Transport, and the board turns
+      // it off with Transport: show that, so the form is not left stuck.
+      ...(key === "transport" &&
+      value === false &&
+      (previous.probeDestination ?? settings.probeDestination)
+        ? { probeDestination: false }
+        : {}),
+    }));
 
   const change: BoardSettingsChange = {
     ...form,
@@ -150,7 +162,7 @@ const SettingsForm = ({
         ? null
         : form.wifiPassword,
   };
-  const problems = boardSettingsProblems(change);
+  const problems = boardSettingsProblems(change, settings);
   const problem = (key: BoardSettingsProblem) =>
     problems.includes(key) ? t(`boardSettings.problems.${key}`) : null;
   const restarts =
@@ -215,6 +227,9 @@ const SettingsForm = ({
     <form
       className="flex flex-col gap-4"
       data-testid="board-settings-form"
+      // The site checks the values itself (boardSettingsProblems()); the
+      // browser's own bubbles would block saving over the radio card's.
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (problems.length === 0) onSave(change);
@@ -514,7 +529,10 @@ const SettingsForm = ({
                 <p className="text-xs text-muted-foreground">
                   {t("boardSettings.wifi.staticHint")}
                 </p>
-                <More topic="wifiStatic" />
+                <More
+                  topic="wifiStatic"
+                  label={t("boardSettings.wifi.static")}
+                />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {staticAddress("wifiIp", "setting-wifi-ip")}

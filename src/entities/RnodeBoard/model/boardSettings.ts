@@ -240,8 +240,10 @@ const STATIC_FIELDS = [
 const byteLength = (value: string) => encoder.encode(value).length;
 
 /** What is wrong with a change before anything is sent; empty when fine. */
+/** `current`: see forkSettingsProblems(); without it every setting counts. */
 export const boardSettingsProblems = (
   change: BoardSettingsChange,
+  current?: BoardSettings,
 ): BoardSettingsProblem[] => {
   const problems: BoardSettingsProblem[] = [];
   const isByte = (value: number) =>
@@ -279,7 +281,7 @@ export const boardSettingsProblems = (
   // The board uses a static address only with both of these (Remote.h).
   if ((change.wifiIp.trim() === "") !== (change.wifiNetmask.trim() === ""))
     problems.push("wifiStaticPair");
-  problems.push(...forkSettingsProblems(change));
+  problems.push(...forkSettingsProblems(change, current));
   return problems;
 };
 

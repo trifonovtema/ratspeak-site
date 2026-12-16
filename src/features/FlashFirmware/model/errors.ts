@@ -45,6 +45,8 @@ const BOARD_CODES: Record<BoardError["code"], FlashErrorCode> = {
   "board-silent": "boardSilent",
   "firmware-mismatch": "firmwareMismatch",
   "hash-not-kept": "hashNotKept",
+  // Only Board settings write CMD_FORK_SETTINGS; a flash never does.
+  "settings-refused": "unknown",
 };
 
 /**

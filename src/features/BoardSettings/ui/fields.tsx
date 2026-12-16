@@ -22,12 +22,20 @@ export type MoreTopic = TranslationKey extends infer Key
  * away so the short hint stays the first thing read. Paragraphs are split
  * on blank lines; a single newline is a line break.
  */
-export const More = ({ topic }: { topic: MoreTopic }) => {
+export const More = ({
+  topic,
+  label,
+}: {
+  topic: MoreTopic;
+  /** The setting's name: screen readers tell the many "More"s apart by it. */
+  label: string;
+}) => {
   const { t } = useTranslation();
   return (
     <details className="text-xs text-muted-foreground" data-more={topic}>
       <summary className="w-fit cursor-pointer text-brand select-none hover:underline">
         {t("boardSettings.moreLabel")}
+        <span className="sr-only">: {label}</span>
       </summary>
       <div className="mt-1.5 flex flex-col gap-1.5 whitespace-pre-line">
         {t(`boardSettings.more.${topic}`)
@@ -78,7 +86,7 @@ export const Field = ({
           {error}
         </p>
       )}
-      {more && <More topic={more} />}
+      {more && <More topic={more} label={label} />}
     </div>
   );
 };
@@ -119,7 +127,7 @@ export const Check = ({
           {hint}
         </p>
       )}
-      {more && <More topic={more} />}
+      {more && <More topic={more} label={label} />}
     </div>
   </div>
 );
