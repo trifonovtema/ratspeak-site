@@ -101,7 +101,7 @@ test("changes the node, GNSS, the time zone and the messenger name", async ({
     fork: window.__RATSPEAK_FAKE_BOARD_INSTANCE__?.forkSettings,
     boots: window.__RATSPEAK_FAKE_BOARD_INSTANCE__?.bootCount,
   }));
-  expect(onBoard).toEqual({
+  expect(onBoard).toMatchObject({
     fork: {
       urns: true,
       transport: true,
@@ -112,6 +112,70 @@ test("changes the node, GNSS, the time zone and the messenger name", async ({
     },
     boots: 1,
   });
+});
+
+test("changes the messenger, stamps and a static address, and runs the menu's actions", async ({
+  page,
+}) => {
+  await useBoard(page);
+  await page.goto("/flash");
+  await connectBoard(page);
+  const panel = page.getByTestId("board-settings");
+  await panel.getByRole("button", { name: "Read settings" }).click();
+  const form = page.getByTestId("board-settings-form");
+
+  // What the menu only shows.
+  const status = page.getByTestId("board-status");
+  await expect(status).toContainText("01:02:05");
+  await expect(status).toContainText("87%");
+  await expect(status).toContainText("not set");
+  await expect(form.getByTestId("pin-protection")).toContainText(
+    "PIN protection is off.",
+  );
+
+  await form.getByLabel("Delivery retries").selectOption("5");
+  await form.getByLabel("Preset messages").fill("On my way\nHere");
+  await form.getByLabel("Required of link requests").fill("13.05");
+  await form.getByLabel("Pairing without a PIN (Just Works)").check();
+  await form.getByLabel("IP address").fill("192.168.1.20");
+  await expect(
+    form.getByText("Fill in both the IP address and the netmask"),
+  ).toBeVisible();
+  await form.getByLabel("Netmask").fill("255.255.255.0");
+  // Probe Destination needs Transport.
+  await expect(form.getByLabel("Answer reachability probes")).toBeDisabled();
+  await form.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByTestId("settings-saved")).toBeVisible();
+  const onBoard = await page.evaluate(() => {
+    const board = window.__RATSPEAK_FAKE_BOARD_INSTANCE__;
+    return {
+      fork: board?.forkSettings,
+      ip: [...(board?.config.subarray(0x42, 0x4a) ?? [])],
+      boots: board?.bootCount,
+    };
+  });
+  expect(onBoard).toMatchObject({
+    fork: {
+      messageRetries: 5,
+      presets: ["On my way", "Here"],
+      stampLinkRequestCost: 1305,
+      btJustWorks: true,
+    },
+    ip: [192, 168, 1, 20, 255, 255, 255, 0],
+    boots: 0,
+  });
+
+  // NTP needs WiFi; the board says so.
+  await form.getByRole("button", { name: "From NTP" }).click();
+  await expect(page.getByTestId("action-syncNtp")).toContainText("No network");
+
+  // Clearing the radio asks first.
+  await panel.getByRole("button", { name: "Clear the radio settings" }).click();
+  await expect(page.getByTestId("radio-clear-confirm")).toBeVisible();
+  await panel.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(page.getByTestId("action-clearRadio")).toContainText(
+    "The radio settings are cleared",
+  );
 });
 
 test("leaves the menu-only settings to the menu on older firmware", async ({
@@ -158,6 +222,13 @@ test("saves custom radio settings and warns they are not the standard", async ({
   await page.goto("/flash");
   await connectBoard(page);
   const panel = page.getByTestId("board-settings");
+  // The radio card is one of the settings cards: it shows after a read.
+  await panel.getByRole("button", { name: "Read settings" }).click();
+  // Every setting explains itself in full under "More".
+  const more = panel.locator('[data-more="spreadingFactor"]');
+  await expect(more).not.toHaveAttribute("open");
+  await more.getByText("More").click();
+  await expect(more).toContainText("SF7 is this network's standard");
   // A board with no radio settings yet starts from the network's standard.
   await expect(
     panel.getByRole("button", { name: "Standard values" }),
@@ -165,7 +236,8 @@ test("saves custom radio settings and warns they are not the standard", async ({
   await panel.getByLabel("Frequency, MHz").fill("869.525");
   await panel.getByLabel("Spreading factor").selectOption("9");
   await expect(panel).toContainText("not the network's standard values");
-  await panel.getByRole("button", { name: "Save radio settings" }).click();
+  // Enter in a radio field saves the radio, not the settings form.
+  await panel.getByLabel("Frequency, MHz").press("Enter");
   await expect(page.getByTestId("radio-saved")).toBeVisible();
   await expect(
     panel.getByRole("button", { name: "Standard values" }),

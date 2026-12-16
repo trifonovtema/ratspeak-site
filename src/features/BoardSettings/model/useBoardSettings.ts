@@ -7,12 +7,16 @@ import {
   BoardSession,
   changedSettings,
   readBoardSettings,
+  readBoardStatus,
+  runForkAction,
   startBluetoothPairing,
   unpairBluetooth,
   useBoardConnection,
   type BoardErrorCode,
   type BoardSettings,
   type BoardSettingsChange,
+  type BoardStatus,
+  type ForkAction,
   type RadioSettings,
 } from "@/entities/RnodeBoard";
 import { useBoardLog } from "@/shared/lib/boardLog";
@@ -20,7 +24,14 @@ import { useBusy } from "@/shared/lib/busy";
 import { useDevices } from "@/shared/lib/device";
 import { errorMessage } from "@/shared/lib/errors.ts";
 
-export type SettingsAction = "read" | "save" | "radio" | "pair" | "unpair";
+export type SettingsAction =
+  | "read"
+  | "save"
+  | "radio"
+  | "pair"
+  | "unpair"
+  | "status"
+  | ForkAction;
 
 export type SettingsState =
   | { status: "idle" }
@@ -31,6 +42,9 @@ export type SettingsState =
   | { status: "radioOff" }
   | { status: "paired"; pin: string | null }
   | { status: "unpaired" }
+  | { status: "statusRead" }
+  /** code: the board's result, 0 when done; null when it did not answer. */
+  | { status: "actionDone"; action: ForkAction; code: number | null }
   | {
       status: "failed";
       action: SettingsAction;
@@ -59,6 +73,12 @@ const ACTION_LINES: Record<SettingsAction, string> = {
     "Board settings: apply the radio settings (RADIO_STATE, CONF_SAVE, restart)",
   pair: "Board settings: start Bluetooth pairing (CMD_BT_CTRL 0x02)",
   unpair: "Board settings: forget the paired phones (CMD_BT_UNPAIR)",
+  status: "Board settings: read the board's status (CMD_FORK_SETTINGS 0x03)",
+  syncNtp: "Board settings: set the clock from NTP (CMD_FORK_SETTINGS 0x02 01)",
+  syncGnss:
+    "Board settings: set the clock from GNSS (CMD_FORK_SETTINGS 0x02 02)",
+  clearRadio:
+    "Board settings: clear the stored radio settings (CMD_FORK_SETTINGS 0x02 03)",
 };
 
 /**
@@ -74,6 +94,8 @@ export const useBoardSettings = () => {
   const log = useBoardLog();
   const [state, setState] = useState<SettingsState>({ status: "idle" });
   const [settings, setSettings] = useState<BoardSettings | null>(null);
+  /** What the menu only shows; null before a read or on older firmware. */
+  const [status, setStatus] = useState<BoardStatus | null>(null);
   /** Which board the settings are from, as of which handover of its port. */
   const [settingsOf, setSettingsOf] = useState<SettingsStamp | null>(null);
   /** Changes with every read and save: the form starts over from them. */
@@ -171,6 +193,11 @@ export const useBoardSettings = () => {
     run("read", async (session, mine) => {
       const read = await readBoardSettings(session.link, options);
       if (!read) throw new BoardError("board-silent", "no settings reply");
+      setStatus(
+        read.urns === null
+          ? null
+          : await readBoardStatus(session.link, options),
+      );
       show(read, mine);
       log.line("Read the board's settings");
       setState({ status: "read" });
@@ -235,9 +262,30 @@ export const useBoardSettings = () => {
       setState({ status: "unpaired" });
     });
 
+  const readStatus = () =>
+    run("status", async (session) => {
+      const read = await readBoardStatus(session.link, options);
+      if (!read) throw new BoardError("board-silent", "no status reply");
+      setStatus(read);
+      log.line("Read the board's status");
+      setState({ status: "statusRead" });
+    });
+
+  const action = (name: ForkAction) =>
+    run(name, async (session) => {
+      const code = await runForkAction(session.link, name, options);
+      if (code === null)
+        log.error(`The board did not answer the ${name} action`);
+      else log.line(`The ${name} action finished with code ${code}`);
+      setState({ status: "actionDone", action: name, code });
+      // The clock or the radio changed: show the board as it is now.
+      if (code === 0) setStatus(await readBoardStatus(session.link, options));
+    });
+
   return {
     state,
     settings: current,
+    status: current ? status : null,
     formKey: loaded,
     radio,
     blocked,
@@ -248,5 +296,7 @@ export const useBoardSettings = () => {
     saveRadio,
     pair,
     unpair,
+    readStatus,
+    action,
   };
 };

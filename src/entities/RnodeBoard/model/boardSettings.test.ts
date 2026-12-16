@@ -17,12 +17,12 @@ import {
   boardSettingsProblems,
   changedSettings,
   displayTimeoutSeconds,
-  NO_FORK_SETTINGS,
   parseBoardSettings,
   planBoardSettings,
   type BoardSettings,
   type BoardSettingsChange,
 } from "./boardSettings.ts";
+import { NO_FORK_SETTINGS } from "./forkSettings.ts";
 import {
   CMD_BT_CTRL,
   CMD_DETECT,
@@ -31,7 +31,10 @@ import {
   CMD_DISP_ROT,
   CMD_RESET,
   CMD_WIFI_CHN,
+  CMD_WIFI_GW,
+  CMD_WIFI_IP,
   CMD_WIFI_MODE,
+  CMD_WIFI_NM,
   CMD_WIFI_PSK,
   CMD_WIFI_SSID,
 } from "./protocol.ts";
@@ -57,24 +60,22 @@ const erased = () => ({
 const asChange = (
   settings: BoardSettings,
   changes: Partial<BoardSettingsChange> = {},
-): BoardSettingsChange => ({
-  displayBrightness: settings.displayBrightness,
-  displayTimeout: settings.displayTimeout,
-  displayRotation: settings.displayRotation,
-  bluetooth: settings.bluetooth,
-  interferenceAvoidance: settings.interferenceAvoidance,
-  wifiMode: settings.wifiMode,
-  wifiChannel: settings.wifiChannel,
-  wifiSsid: settings.wifiSsid,
-  wifiPassword: null,
-  urns: settings.urns,
-  transport: settings.transport,
-  messengerName: settings.messengerName,
-  gnss: settings.gnss,
-  gnssInterval: settings.gnssInterval,
-  utcOffset: settings.utcOffset,
-  ...changes,
-});
+): BoardSettingsChange => {
+  const change: BoardSettingsChange & { wifiPasswordSet?: boolean } = {
+    ...settings,
+    wifiPassword: null,
+    ...changes,
+  };
+  delete change.wifiPasswordSet;
+  return change;
+};
+
+const NO_STATIC_ADDRESS = {
+  wifiIp: "",
+  wifiNetmask: "",
+  wifiGateway: "",
+  wifiDns: "",
+};
 
 describe("parseBoardSettings", () => {
   it("reads an erased board as the firmware's defaults", () => {
@@ -91,6 +92,7 @@ describe("parseBoardSettings", () => {
       wifiChannel: 1,
       wifiSsid: "",
       wifiPasswordSet: false,
+      ...NO_STATIC_ADDRESS,
     });
   });
 
@@ -117,6 +119,21 @@ describe("parseBoardSettings", () => {
       wifiChannel: 6,
       wifiSsid: "Мой дом",
       wifiPasswordSet: true,
+      ...NO_STATIC_ADDRESS,
+    });
+  });
+
+  it("reads the static address, all zeros or all 0xFF being none", () => {
+    const { rom, config } = erased();
+    config.set([192, 168, 1, 20], 0x42);
+    config.set([255, 255, 255, 0], 0x46);
+    config.set([0, 0, 0, 0], 0x52);
+    config.set([1, 1, 1, 1], 0x56);
+    expect(parseBoardSettings(rom, config)).toMatchObject({
+      wifiIp: "192.168.1.20",
+      wifiNetmask: "255.255.255.0",
+      wifiGateway: "",
+      wifiDns: "1.1.1.1",
     });
   });
 
@@ -166,6 +183,30 @@ describe("planBoardSettings", () => {
     expect([...plan.live[0][1]]).toEqual([
       ...new TextEncoder().encode("home"),
       0,
+    ]);
+  });
+
+  it("stores a static address before restarting WiFi, and zeros to clear one", () => {
+    const set = planBoardSettings(
+      current,
+      asChange(current, { wifiIp: " 10.0.0.5", wifiNetmask: "255.0.0.0" }),
+    );
+    expect(
+      set.live.map(([command, payload]) => [command, [...payload]]),
+    ).toEqual([
+      [CMD_WIFI_IP, [10, 0, 0, 5]],
+      [CMD_WIFI_NM, [255, 0, 0, 0]],
+      [CMD_WIFI_MODE, [0]],
+    ]);
+    const withGateway = { ...current, wifiGateway: "10.0.0.1" };
+    expect(
+      planBoardSettings(
+        withGateway,
+        asChange(withGateway, { wifiGateway: "" }),
+      ).live.map(([command, payload]) => [command, [...payload]]),
+    ).toEqual([
+      [CMD_WIFI_GW, [0, 0, 0, 0]],
+      [CMD_WIFI_MODE, [0]],
     ]);
   });
 
@@ -250,6 +291,25 @@ describe("boardSettingsProblems", () => {
     expect(
       boardSettingsProblems(asChange(current, { wifiChannel: 15 })),
     ).toEqual(["wifiChannel"]);
+  });
+
+  it("takes dotted IPv4 addresses, and an address only with its netmask", () => {
+    expect(
+      boardSettingsProblems(
+        asChange(current, { wifiIp: "192.168.1.300", wifiDns: "dns" }),
+      ),
+    ).toEqual(["wifiIp", "wifiDns", "wifiStaticPair"]);
+    expect(
+      boardSettingsProblems(asChange(current, { wifiIp: "192.168.1.20" })),
+    ).toEqual(["wifiStaticPair"]);
+    expect(
+      boardSettingsProblems(
+        asChange(current, {
+          wifiIp: "192.168.1.20",
+          wifiNetmask: "255.255.255.0",
+        }),
+      ),
+    ).toEqual([]);
   });
 
   it("takes an empty password as an open network", () => {

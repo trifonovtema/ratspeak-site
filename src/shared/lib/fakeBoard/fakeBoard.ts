@@ -1,6 +1,12 @@
 import { bytesEqual, readUint32BE, uint32BE } from "../bytes.ts";
 import { encodeKissFrame, KissDecoder, type KissFrame } from "../kiss.ts";
 import { md5 } from "../md5.ts";
+import {
+  DEFAULT_FORK_SETTINGS,
+  forkReadReply,
+  forkWrite,
+  type FakeForkSettings,
+} from "./fakeForkSettings.ts";
 import type {
   SerialApi,
   SerialPortInfoLike,
@@ -72,31 +78,13 @@ export interface FakeBoardScenario {
   /**
    * The menu-only settings (CMD_FORK_SETTINGS, rnode-urns ForkSettings.h)
    * at the start; false: firmware before 1.86-tema.2, silent to it.
-   * Default: URNS on, Transport off, GNSS on every 5 min, UTC+3.
+   * Default: the firmware's defaults with URNS on, GNSS every 5 min, UTC+3
+   * (fakeForkSettings.ts).
    */
   forkSettings?: Partial<FakeForkSettings> | false;
 }
 
-export interface FakeForkSettings {
-  urns: boolean;
-  transport: boolean;
-  gnss: boolean;
-  gnssIntervalS: number;
-  /** Quarter-hours. */
-  utcOffset: number;
-  messengerName: string;
-}
-
-const DEFAULT_FORK_SETTINGS: FakeForkSettings = {
-  urns: true,
-  transport: false,
-  gnss: true,
-  gnssIntervalS: 300,
-  utcOffset: 12,
-  messengerName: "RNode 1A2B",
-};
-/** GNSS.h's presets on the Heltec V4. */
-const FAKE_GNSS_INTERVALS = [0, 60, 300, 900, 3600];
+export type { FakeForkSettings };
 
 const CMD = {
   FREQUENCY: 0x01,
@@ -132,6 +120,10 @@ const CMD = {
   CFG_READ: 0x6d,
   WIFI_CHN: 0x6e,
   BT_UNPAIR: 0x70,
+  WIFI_IP: 0x84,
+  WIFI_NM: 0x85,
+  WIFI_GW: 0x8c,
+  WIFI_DNS: 0x8d,
 } as const;
 
 /** ROM.h addresses of the board settings in the info area. */
@@ -148,6 +140,13 @@ const ADDR_CONF = {
 const CONFIG_SIZE = 256;
 const ADDR_CONF_SSID = 0x00;
 const ADDR_CONF_PSK = 0x21;
+/** The static IPv4 address, netmask, gateway and DNS server (4 bytes each). */
+const ADDR_CONF_ADDRESSES: Record<number, number> = {
+  0x84: 0x42,
+  0x85: 0x46,
+  0x8c: 0x52,
+  0x8d: 0x56,
+};
 /** The PIN the fake board shows when pairing starts. */
 export const FAKE_BT_PIN = 42_017;
 
@@ -282,6 +281,8 @@ export class FakeBoard {
   /** The menu-only settings; null: firmware without CMD_FORK_SETTINGS. */
   forkSettings: FakeForkSettings | null;
   savedRadio: FakeRadio | null = null;
+  /** The board's clock, UTC ms; null until set (NTP or GNSS). */
+  clock: number | null = null;
   /** How many times erase-flash ran. */
   erasedCount = 0;
   private shortRomReadsLeft: number;
@@ -411,88 +412,63 @@ export class FakeBoard {
     return { ...DEFAULT_FORK_SETTINGS };
   }
 
-  /** ForkSettings.h: READ answers with TLVs, WRITE checks all, then saves. */
+  /** ForkSettings.h: READ, WRITE, ACTION and STATUS (fakeForkSettings.ts). */
   private handleForkSettings(payload: Uint8Array) {
     const fork = this.forkSettings;
     if (!fork) return;
-    const u32 = (v: number) => [
-      v >>> 24,
-      (v >>> 16) & 0xff,
-      (v >>> 8) & 0xff,
-      v & 0xff,
-    ];
-    if (payload[0] === 0x00) {
-      const out = [0x00, 0x01];
-      out.push(0x01, 1, fork.urns ? 1 : 0, 0x02, 1, fork.transport ? 1 : 0);
-      out.push(0x03, 1, fork.gnss ? 1 : 0, 0x04, 4, ...u32(fork.gnssIntervalS));
-      out.push(
-        0x05,
-        4 * FAKE_GNSS_INTERVALS.length,
-        ...FAKE_GNSS_INTERVALS.flatMap(u32),
-      );
-      out.push(0x06, 1, fork.utcOffset & 0xff);
-      if (fork.urns) {
-        const name = new TextEncoder().encode(fork.messengerName);
-        out.push(0x07, name.length, ...name);
-      }
-      this.reply(CMD.FORK_SETTINGS, out);
-      return;
-    }
-    if (payload[0] !== 0x01) return;
-    const answer = (status: number, detail: number) =>
-      this.reply(CMD.FORK_SETTINGS, [0x01, status, detail]);
-    const items: Array<[number, Uint8Array]> = [];
-    for (let at = 1; at < payload.length; ) {
-      if (at + 2 > payload.length || at + 2 + payload[at + 1] > payload.length)
-        return answer(0x04, 0);
-      items.push([
-        payload[at],
-        payload.subarray(at + 2, at + 2 + payload[at + 1]),
+    const op = payload[0];
+    if (op === 0x00) this.reply(CMD.FORK_SETTINGS, forkReadReply(fork));
+    else if (op === 0x01) {
+      const { reply, restart } = forkWrite(fork, payload);
+      this.reply(CMD.FORK_SETTINGS, reply);
+      if (restart) setTimeout(() => this.restart(), 20);
+    } else if (op === 0x02 && payload.length >= 2) {
+      this.reply(CMD.FORK_SETTINGS, [
+        0x02,
+        payload[1],
+        this.forkAction(payload[1]),
       ]);
-      at += 2 + payload[at + 1];
+    } else if (op === 0x03) this.reply(CMD.FORK_SETTINGS, this.forkStatus());
+  }
+
+  /** fs_action(): the result code (TimeSync.h's reasons, 0xFF: no such action). */
+  private forkAction(action: number): number {
+    if (action === 0x01) {
+      // time_sync_ntp(): needs WiFi joined to a network.
+      if (this.eeprom[ADDR_CONF.WIFI] !== 0x01) return 0x02;
+      this.clock = Date.now();
+      return 0x00;
     }
-    const flag = (v: Uint8Array) => v.length === 1 && v[0] <= 1;
-    for (const [key, v] of items) {
-      const ok =
-        key === 0x01 || key === 0x02 || key === 0x03
-          ? flag(v)
-          : key === 0x04
-            ? v.length === 4 && FAKE_GNSS_INTERVALS.includes(readUint32BE(v))
-            : key === 0x06
-              ? v.length === 1 &&
-                (v[0] << 24) >> 24 >= -48 &&
-                (v[0] << 24) >> 24 <= 56
-              : key === 0x07
-                ? fork.urns &&
-                  v.length >= 1 &&
-                  v.length <= 140 &&
-                  v.every((b) => b >= 0x20 && b !== 0x7f)
-                : false;
-      if (!ok)
-        return answer(
-          key === 0x07 && !fork.urns
-            ? 0x03
-            : key > 0x07 || key === 0x05
-              ? 0x02
-              : 0x01,
-          key,
-        );
+    if (action === 0x02) {
+      // time_sync_gps(): the fake receiver never has a fix.
+      return this.forkSettings?.gnss ? 0x03 : 0x02;
     }
-    let restart = false;
-    for (const [key, v] of items) {
-      if (key === 0x01) {
-        restart ||= fork.urns !== (v[0] === 1);
-        fork.urns = v[0] === 1;
-      } else if (key === 0x02) {
-        restart ||= fork.transport !== (v[0] === 1);
-        fork.transport = v[0] === 1;
-      } else if (key === 0x03) fork.gnss = v[0] === 1;
-      else if (key === 0x04) fork.gnssIntervalS = readUint32BE(v);
-      else if (key === 0x06) fork.utcOffset = (v[0] << 24) >> 24;
-      else if (key === 0x07) fork.messengerName = new TextDecoder().decode(v);
+    if (action === 0x03) {
+      // The radio menu's Clear Settings: stopped, nothing stored.
+      this.radio = {};
+      this.savedRadio = null;
+      return 0x00;
     }
-    answer(0x00, restart ? 1 : 0);
-    if (restart) setTimeout(() => this.restart(), 20);
+    return 0xff;
+  }
+
+  /** fs_status(): what the menu only shows. */
+  private forkStatus(): number[] {
+    const out = [0x03];
+    const tlv = (key: number, value: number[]) =>
+      out.push(key, value.length, ...value);
+    tlv(0x01, [...uint32BE(3725)]);
+    tlv(0x03, [87]);
+    tlv(0x04, [...uint32BE(118_000)]);
+    tlv(0x05, [...uint32BE(7_900_000)]);
+    if (this.forkSettings?.gnss) {
+      tlv(0x06, [0]);
+      tlv(0x07, [3]);
+    }
+    if (this.forkSettings?.urns) tlv(0x09, [0, 12]);
+    if (this.clock !== null)
+      tlv(0x0a, [...uint32BE(Math.floor(this.clock / 1000))]);
+    return out;
   }
 
   receive(chunk: Uint8Array) {
@@ -682,6 +658,13 @@ export class FakeBoard {
         break;
       case CMD.WIFI_PSK:
         storeText(this.config, ADDR_CONF_PSK, payload);
+        break;
+      case CMD.WIFI_IP:
+      case CMD.WIFI_NM:
+      case CMD.WIFI_GW:
+      case CMD.WIFI_DNS:
+        if (payload.length === 4)
+          this.config.set(payload, ADDR_CONF_ADDRESSES[command]);
         break;
       default:
         break;

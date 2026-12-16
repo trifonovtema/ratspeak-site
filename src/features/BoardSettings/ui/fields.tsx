@@ -1,5 +1,7 @@
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 
+import { useTranslation, type TranslationKey } from "@/shared/config/i18n";
+
 /*
  * Plain form controls for the board settings, styled like the site's
  * buttons and cards (no extra UI library for a handful of fields).
@@ -8,18 +10,50 @@ import { cloneElement, type ReactElement, type ReactNode } from "react";
 export const controlClass =
   "h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive";
 
+/** A setting with a longer explanation under boardSettings.more. */
+export type MoreTopic = TranslationKey extends infer Key
+  ? Key extends `boardSettings.more.${infer Topic}`
+    ? Topic
+    : never
+  : never;
+
+/**
+ * "More": the setting explained in full, with examples and advice, folded
+ * away so the short hint stays the first thing read. Paragraphs are split
+ * on blank lines; a single newline is a line break.
+ */
+export const More = ({ topic }: { topic: MoreTopic }) => {
+  const { t } = useTranslation();
+  return (
+    <details className="text-xs text-muted-foreground" data-more={topic}>
+      <summary className="w-fit cursor-pointer text-brand select-none hover:underline">
+        {t("boardSettings.moreLabel")}
+      </summary>
+      <div className="mt-1.5 flex flex-col gap-1.5 whitespace-pre-line">
+        {t(`boardSettings.more.${topic}`)
+          .split("\n\n")
+          .map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+      </div>
+    </details>
+  );
+};
+
 /** A labelled control; its hint and error are tied to it (aria-describedby). */
 export const Field = ({
   id,
   label,
   hint,
   error,
+  more,
   children,
 }: {
   id: string;
   label: string;
   hint?: ReactNode;
   error?: string | null;
+  more?: MoreTopic;
   /** The control, with `id` as its id. */
   children: ReactElement<{ "aria-describedby"?: string }>;
 }) => {
@@ -44,6 +78,7 @@ export const Field = ({
           {error}
         </p>
       )}
+      {more && <More topic={more} />}
     </div>
   );
 };
@@ -52,6 +87,7 @@ export const Check = ({
   id,
   label,
   hint,
+  more,
   checked,
   disabled,
   onChange,
@@ -59,6 +95,7 @@ export const Check = ({
   id: string;
   label: string;
   hint?: ReactNode;
+  more?: MoreTopic;
   checked: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
@@ -82,6 +119,54 @@ export const Check = ({
           {hint}
         </p>
       )}
+      {more && <More topic={more} />}
     </div>
   </div>
+);
+
+/**
+ * A number input that keeps an empty or half-typed field as NaN (a
+ * problem the form shows) instead of turning it into 0. `scale` shows
+ * hundredths as decimals: the value stays in hundredths, rounded to `step`.
+ */
+export const NumberInput = ({
+  id,
+  value,
+  min,
+  max,
+  step = 1,
+  scale = 1,
+  disabled,
+  invalid,
+  onChange,
+}: {
+  id: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  scale?: number;
+  disabled?: boolean;
+  invalid?: boolean;
+  onChange: (value: number) => void;
+}) => (
+  <input
+    id={id}
+    type="number"
+    inputMode={scale === 1 ? "numeric" : "decimal"}
+    className={controlClass}
+    min={min / scale}
+    max={max / scale}
+    step={step / scale}
+    value={Number.isNaN(value) ? "" : value / scale}
+    disabled={disabled}
+    aria-invalid={invalid}
+    onChange={(event) =>
+      onChange(
+        event.target.value === ""
+          ? Number.NaN
+          : Math.round((Number(event.target.value) * scale) / step) * step,
+      )
+    }
+  />
 );

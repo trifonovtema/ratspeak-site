@@ -11,13 +11,19 @@ import {
 } from "./deviceInfo.ts";
 import {
   parseBoardSettings,
-  parseForkSettings,
   SETTINGS_CONFIG_MIN,
   SETTINGS_ROM_MIN,
   type BoardSettings,
-  type ForkSettings,
   type SettingFrame,
 } from "./boardSettings.ts";
+import {
+  FORK_ACTIONS,
+  parseBoardStatus,
+  parseForkSettings,
+  type BoardStatus,
+  type ForkAction,
+  type ForkSettings,
+} from "./forkSettings.ts";
 import {
   BT_PAIR,
   BT_UNPAIR_ALL,
@@ -54,7 +60,9 @@ import {
   QUERY_BYTE,
   RADIO_ON,
   RESET_BYTE,
+  FORK_SETTINGS_ACTION,
   FORK_SETTINGS_READ,
+  FORK_SETTINGS_STATUS,
 } from "./protocol.ts";
 import {
   invalidRadioSettings,
@@ -445,6 +453,48 @@ export const readForkSettings = async (
     1000,
   );
   return reply ? parseForkSettings(reply.payload) : null;
+};
+
+/** What the board's menu only shows (CMD_FORK_SETTINGS STATUS); null on older firmware. */
+export const readBoardStatus = async (
+  link: SerialLink,
+  options: LinkOptions = {},
+): Promise<BoardStatus | null> => {
+  const reply = await request(
+    link,
+    CMD_FORK_SETTINGS,
+    [FORK_SETTINGS_STATUS],
+    (frame) => parseBoardStatus(frame.payload) !== null,
+    options,
+    1000,
+  );
+  return reply ? parseBoardStatus(reply.payload) : null;
+};
+
+/**
+ * Runs one of the menu's actions (CMD_FORK_SETTINGS ACTION) and returns
+ * its result byte: 0 when done, otherwise the firmware's reason code (an
+ * NTP sync waits up to 5 s for its server). null when the board did not
+ * answer.
+ */
+export const runForkAction = async (
+  link: SerialLink,
+  action: ForkAction,
+  options: LinkOptions = {},
+): Promise<number | null> => {
+  const code = FORK_ACTIONS[action];
+  const reply = await request(
+    link,
+    CMD_FORK_SETTINGS,
+    [FORK_SETTINGS_ACTION, code],
+    (frame) =>
+      frame.payload.length >= 3 &&
+      frame.payload[0] === FORK_SETTINGS_ACTION &&
+      frame.payload[1] === code,
+    options,
+    10000,
+  );
+  return reply ? reply.payload[2] : null;
 };
 
 /**

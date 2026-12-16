@@ -323,13 +323,13 @@ export const en = {
   },
   boardSettings: {
     title: "Board settings",
-    lead: "What the board's own menu sets, without pressing its button: the screen, Bluetooth, WiFi, the radio, the Reticulum node, GNSS and the time zone. Read the settings from the board, change what you need and save. Disconnect the Ratspeak app from the board first.",
+    lead: "What the board's own menu sets, without pressing its button: the screen, Bluetooth, WiFi, the radio, the Reticulum node, the messenger, stamps, GNSS and the clock. Read the settings from the board, change what you need and save. Disconnect the Ratspeak app from the board first.",
     read: "Read settings",
     readAgain: "Read again",
     readHint: "The site shows the board's settings once it has read them.",
     save: "Save settings",
     saveRestarts:
-      "The board restarts while saving (the screen rotation, interference avoidance, the node or Transport changed). The site reconnects to it on its own.",
+      "The board restarts while saving (the screen rotation, interference avoidance or a node setting the board reads at start changed). The site reconnects to it on its own.",
     saved: "Saved. The board answered with the new settings.",
     notKept:
       "The board did not keep: {{names}}. Read the settings again and try once more; if it repeats, the firmware may be too old for it.",
@@ -346,7 +346,116 @@ export const en = {
       name: "Name in the messenger",
       nameHint: "What other people see when the board announces itself.",
       nameNeedsUrns:
-        "The name in the messenger can be changed while the node on the board is on.",
+        "The name in the messenger and the preset messages can be changed while the node on the board is on.",
+      probe: "Answer reachability probes",
+      probeHint:
+        "Other nodes can check whether packets reach the board (rnprobe). Works only with Transport.",
+      linkMtu: "Find the packet size for links",
+      linkMtuHint:
+        "Links agree on the largest packet the path carries (link MTU discovery).",
+      remoteManagement: "Remote management",
+      remoteManagementHint:
+        "Allowed nodes can query this node's status over the network (rnstatus -R).",
+      discoverable: "Announce the radio for discovery",
+      discoverableHint:
+        "Now and then the board tells the network its LoRa radio's parameters, so other nodes can find it (rnstatus -d).",
+      needsUrns:
+        "Announcing the radio for discovery can be changed while the node on the board is running.",
+      pinOn: "PIN protection is on.",
+      pinOff: "PIN protection is off.",
+      pinOnBoard:
+        "It is turned on and off only on the board itself (Messenger → PIN Protection): a PIN should not pass through a browser.",
+    },
+    messenger: {
+      title: "Messenger",
+      text: "The messenger on the board itself: how it announces itself and delivers messages. Applied at once.",
+      announceAtStart: "Announce at start",
+      announceInterval: "Announce",
+      announceIntervalHint:
+        "An announce tells others the board's name and address.",
+      off: "Off",
+      everyMinutes: "every {{value}} min",
+      everyHours: "every {{value}} h",
+      everyDay: "every day",
+      retries: "Delivery retries",
+      noRetries: "No retries",
+      retryDelay: "Pause between retries, s",
+      propagateOnFail: "If not delivered, send through a propagation node",
+      propagateOnFailHint:
+        "The message goes to a propagation node, and the recipient picks it up there. The node itself is chosen in the board's menu (Bookmarks).",
+      syncInterval: "Fetch messages from the propagation node",
+      syncLimit: "Messages per fetch",
+      syncLimitHint: "0: no limit.",
+      stampCost: "Stamp for incoming messages",
+      stampCostHint:
+        "How much work a sender spends on each message to this board: it keeps spam away. 0: none needed.",
+      presets: "Preset messages",
+      presetsHint:
+        "One per line, up to 5, each at most 31 bytes. They are picked on the board when writing a message.",
+    },
+    stamps: {
+      title: "Network stamps",
+      text: "The proof of work Reticulum uses to protect the network from floods (the [stamps] section). Applied at once.",
+      enforce: "Require stamps",
+      enforceHint:
+        "The board drops announces and path requests without a good enough stamp.",
+      destinations: "Stamp own announces",
+      destinationsHint:
+        "Then nodes that require stamps accept the board's announces too.",
+      pathRequests: "Stamp own path requests",
+      pathRequestsHint: "The same for path requests.",
+      autoMine: "Compute stamps automatically",
+      autoMineHint:
+        "The board computes the stamp for a new address itself. That is up to an hour of full CPU load per address.",
+      stampDestinationValue: "Own announce stamp",
+      stampDestinationCost: "Required of others' announces",
+      stampPathRequestValue: "Own path request stamp",
+      stampPathRequestCost: "Required of others' path requests",
+      stampLinkRequestCost: "Required of link requests",
+      costsHint:
+        "From 0 to 40 in steps of 0.05. The higher, the longer a stamp takes to compute.",
+    },
+    actions: {
+      syncNtpDone: "The clock is set from NTP.",
+      syncGnssDone: "The clock is set from the satellites.",
+      clearRadioDone:
+        "The radio settings are cleared and the radio is stopped. Set them again and save.",
+      noAnswer: "The board did not answer.",
+      unsupported: "The board's firmware cannot do this.",
+      failed: "That did not work (code {{code}}).",
+      errors: {
+        noClock: "The board has no clock that can be set.",
+        noNetwork:
+          "No network: connect the board to WiFi with internet access.",
+        timeout:
+          "The time server did not answer. Check the internet access, the gateway and DNS.",
+        clockWrite: "The time could not be written to the clock.",
+        gnssOff: "GNSS is off.",
+        noFix:
+          "No satellites found yet: take the board outside under open sky and wait.",
+      },
+    },
+    status: {
+      title: "Board status",
+      text: "What the board's menu only shows, as of the last read.",
+      refresh: "Refresh",
+      uptime: "Up for",
+      daysAnd: "{{days}} d {{clock}}",
+      clock: "Board clock",
+      clockUnset: "not set",
+      battery: "Battery",
+      temperature: "Temperature",
+      celsius: "{{value}} °C",
+      heap: "Free memory",
+      psram: "Free PSRAM",
+      megabytes: "{{value}} MB",
+      kilobytes: "{{value}} KB",
+      gnss: "GNSS",
+      fix: "position found, satellites: {{count}}",
+      noFix: "no position, satellites: {{count}}",
+      position: "Position",
+      meters: "{{value}} m",
+      paths: "Paths in the table",
     },
     gnss: {
       title: "GNSS and time",
@@ -361,6 +470,13 @@ export const en = {
       utcOffsetHint:
         "The board takes the time from GNSS and shows it in this zone.",
       useComputer: "As on this computer ({{value}})",
+      ntpAtBoot: "Set the clock from NTP at start",
+      ntpAtBootHint: "Needs WiFi with internet access.",
+      setClock: "Set the clock now",
+      syncNtp: "From NTP",
+      syncGnss: "From the satellites",
+      setClockHint:
+        "NTP needs WiFi with internet access, the satellites need a position fix.",
     },
     display: {
       title: "Screen",
@@ -384,6 +500,18 @@ export const en = {
         "Pairing started. The PIN is on the board's screen: enter it on the phone.",
       unpaired:
         "The board forgot its paired phones. Pair the phone again to connect.",
+      autoStart: "Start Bluetooth with the board",
+      autoStartHint:
+        "Bluetooth comes on by itself a few seconds after the board starts. Takes effect from the next start.",
+      legacy: "Legacy pairing",
+      legacyHint:
+        "For phones and computers with Bluetooth older than 4.2, without LE Secure Connections. Less secure.",
+      justWorks: "Pairing without a PIN (Just Works)",
+      justWorksHint:
+        "For devices that cannot enter a PIN. While pairing, anyone nearby can connect.",
+      battery: "Report the battery level",
+      batteryHint:
+        "The phone sees the board's charge through the standard Bluetooth Battery Service.",
     },
     wifi: {
       title: "WiFi",
@@ -405,12 +533,27 @@ export const en = {
       channelHint: "For the board's own access point.",
       openWarning:
         "The access point will be open: anyone nearby can connect to the board and control it. Set a password of at least 8 characters.",
+      static: "Static address",
+      staticHint:
+        "Empty: the board gets an address over DHCP. Both the address and the netmask are needed; the gateway and DNS let it leave the network, for NTP for example.",
+      wifiIp: "IP address",
+      wifiNetmask: "Netmask",
+      wifiGateway: "Gateway",
+      wifiDns: "DNS server",
+      dhcp: "DHCP",
+      clearStatic: "Back to DHCP",
     },
     radio: {
       title: "Radio",
       interference: "Interference avoidance",
       interferenceHint:
         "The board waits for the channel to be quiet before it transmits.",
+      autoStart: "Start the radio with the board",
+      autoStartHint:
+        "The board joins the LoRa network with the stored settings right away. Takes effect from the next start.",
+      wardrive: "Wardrive responder",
+      wardriveHint:
+        "The board answers wardrive probe packets, which measure the network's coverage on a drive.",
     },
     lora: {
       title: "LoRa radio",
@@ -422,6 +565,116 @@ export const en = {
       standard: "Standard values",
       notStandard:
         "These are not the network's standard values: boards and apps on the standard ones will not hear this board.",
+      clear: "Clear the radio settings",
+      clearConfirm:
+        "The radio stops, and the stored frequency, bandwidth, SF, CR and power are erased, like Clear Settings in the board's menu. Clear them?",
+      clearYes: "Clear",
+      clearNo: "Cancel",
+    },
+    moreLabel: "More",
+    more: {
+      displayBrightness:
+        "The brightness of the board's screen, 0 to 100%. It is an OLED screen: the brighter it is, the more power it draws and the faster pixels that stay lit burn in.\n\nExample: 30–50% is enough indoors; in sunlight you need 100%.\n\nTip: on battery, or on a board that serves as a repeater, lower the brightness and let the screen turn off.",
+      displayTimeout:
+        'How long without a button press before the screen turns off. The board keeps working: it receives and relays packets, and the messenger receives messages. A button press turns the screen back on.\n\nExample: 30 s – 1 min for a board you carry. "Never" only for a board on mains power whose screen should stay visible.\n\nTip: a dark screen saves battery and keeps the OLED from burning in.',
+      displayRotation:
+        "Which way the picture faces: 0° is landscape, 90° and 270° are portrait, 180° is upside down. Useful when the board sits sideways or upside down in its case.\n\nExample: the board stands upright with the USB port at the bottom: try 90° or 270°.\n\nThe board applies the rotation at startup, so it restarts after you save.",
+      bluetooth:
+        "Bluetooth LE lets the Ratspeak app on a phone or a computer work through the board: the app hands the board packets, the board sends them over the radio and passes back what it receives.\n\nWhile an app is connected over Bluetooth, the board does not answer on USB. Disconnect the app so the site can set the board up.\n\nTip: if the board works on its own (a repeater, the board's own messenger) and no phone connects to it, you can turn Bluetooth off: the battery lasts longer and nobody tries to connect.",
+      btAutoStart:
+        "The board turns Bluetooth on by itself about 10 seconds after it starts. When this is off, Bluetooth has to be turned on by hand after every start: in the board's menu or on this page.\n\nExample: a phone connects to the board every day: turn this on, and after a restart or a flat battery everything comes back by itself.\n\nTakes effect from the board's next start.",
+      btLegacyPairing:
+        "The old way of pairing over Bluetooth LE (LE Legacy Pairing), for devices with Bluetooth 4.0–4.1 that cannot do LE Secure Connections. Its key can be cracked by someone nearby who recorded the radio traffic while you paired.\n\nExample: an old phone or laptop with Bluetooth 4.0 cannot pair with the board at all.\n\nTip: keep it off, and turn it on only for a device that cannot pair otherwise. A change restarts the board's Bluetooth, so a connected app drops off for a moment.",
+      btJustWorks:
+        "Pairing without a PIN, for devices with no screen or keyboard. There is no protection against impersonation: while the board waits to pair, any device nearby can connect, and an attacker can sit in the middle.\n\nExample: a device that shows no field for a PIN when pairing.\n\nTip: keep it off. A change restarts the board's Bluetooth, so a connected app drops off for a moment.",
+      btBatteryService:
+        "The board reports its battery level through the standard Bluetooth Battery Service. A phone or a computer shows it next to the device if the system supports it, for example in the Bluetooth settings.\n\nTip: turn it on if the board runs on a battery. A change restarts the board's Bluetooth, so a connected app drops off for a moment.",
+      wifiMode:
+        '"Off": WiFi does not run and uses no power. "Join a network": the board joins your WiFi network like any other device. "Own access point": the board creates its own network that you connect to directly; the board\'s address there is 10.0.0.1.\n\nIn both modes the board listens on TCP port 7633: through it, Reticulum on a computer uses the board as an RNode radio interface without a cable. When it joins a network with internet access, the board can also set its clock over NTP.\n\nExample: the board is on the roof and the computer is indoors: "Join a network". Out in the field with no router: "Own access point".\n\nTip: if you do not need WiFi, turn it off and the battery lasts longer.',
+      wifiSsid:
+        "When joining: the name (SSID) of the network the board joins; upper and lower case matter. As an access point: the name of the network the board creates; left empty, it is the board's Bluetooth name.\n\nUp to 32 bytes. The board uses 2.4 GHz only: it does not see a 5 GHz network.\n\nExample: HomeWiFi or Cabin_2G.",
+      wifiPassword:
+        "The network's password, 8 to 32 bytes. The site cannot read a saved password back from the board, only whether one is set. Leave the field empty to keep the password as it is.\n\nAlways set one for the board's own access point: without it, anyone nearby can join and drive the board's radio through port 7633.\n\nTip: a long phrase is stronger than a short word, for example \"ginger-cat-eats-cheese-42\".",
+      wifiChannel:
+        "The 2.4 GHz WiFi channel of the board's own access point. When the board joins a network the router picks the channel and this field is not used.\n\nChannels 1, 6 and 11 do not overlap; pick the one with the fewest neighbouring networks. Channels 12–13 are allowed in Europe but not in the US, and some devices do not see them.\n\nExample: your router at home is on channel 6: give the board 1 or 11.",
+      wifiStatic:
+        "Normally the board gets its address from the router over DHCP, and it can change. A static address is for connecting to the board by IP: the address in the computer's Reticulum config has to stay the same.\n\nIP address: the board's address on the network. Netmask: the size of the network. Gateway: the router the board reaches the internet through. DNS: the server that turns names into addresses, needed for NTP, for example.\n\nExample for a typical home network: IP 192.168.1.50, netmask 255.255.255.0, gateway 192.168.1.1, DNS 192.168.1.1 or 1.1.1.1.\n\nTip: choose an address outside the range the router hands out, or another device may get it. Simpler and safer: reserve an address for the board in the router's own settings and leave DHCP here (all fields empty).",
+      interferenceAvoidance:
+        "Before it transmits, the board listens and waits for the channel to be clear. Its packets then collide less with others, so fewer transmissions are lost on both sides.\n\nTip: keep it on. Turn it off only if a constant source of interference on this frequency keeps the board from transmitting at all; even then, moving the whole network to another frequency is better.\n\nThe board reads this at startup, so a change restarts it.",
+      radioAutoStart:
+        "At startup the board turns its radio on with the saved LoRa settings and joins the network without waiting for an app. Without it the radio starts only once an app or a computer connects and sends the settings.\n\nTip: turn it on for a repeater and for the board's own messenger. Off makes sense only when the board is just a radio for an app.\n\nTakes effect from the board's next start.",
+      wardrive:
+        "The board answers wardrive probe packets: it reports how strongly (RSSI) and how cleanly (SNR) it heard the probe, and its own power. Someone driving around with a coverage map sees where this board hears them. The replies take airtime too.\n\nExample: you put the board on the roof and want to know which streets it reaches.\n\nTip: turn it on for a fixed board while you measure coverage. If your network does not do wardriving, turn it off to save airtime.",
+      frequency:
+        "The radio frequency in megahertz. It must be the same on every board and app in the network, or they do not hear each other. This network's standard is 868.825 MHz.\n\nIt must suit the antenna and the band allowed where you are. In Europe, for example, 868.7–869.2 MHz allows 25 mW and at most 0.1% of the time on air (3.6 s an hour), and 869.4–869.65 MHz allows 500 mW and 10%. In the US the band is 902–928 MHz. Check the rules where you are.\n\nTip: change the frequency across the whole network at once, apps included, not on one board.",
+      bandwidth:
+        "The width of the LoRa channel. Wider means faster and shorter packets on air but less range: each doubling doubles the speed and costs about 3 dB of sensitivity.\n\nExample at SF7 and CR 4/7: 62.5 kHz gives about 2 kbit/s, 125 kHz about 3.9 kbit/s, 250 kHz about 7.8 kbit/s. Very narrow bands need a precise crystal, or boards drift apart in frequency.\n\nTip: 125 kHz is the network's standard. It must be the same everywhere.",
+      spreadingFactor:
+        "The spreading factor (SF), 5 to 12. Each step up roughly doubles a packet's time on air and halves the speed, but adds about 2.5 dB of sensitivity, so the range grows.\n\nExample at 125 kHz and CR 4/7: SF7 gives about 3.9 kbit/s and an announce lasts about 0.5 s; SF9 about 1.3 kbit/s; SF12 about 0.2 kbit/s, and the same announce takes about 9 s. At high SF voice messages get very slow, and the network soon hits the airtime limit.\n\nTip: SF7 is this network's standard. It must be the same everywhere.",
+      codingRate:
+        "How many extra bits LoRa adds to correct errors: 4/5 adds the fewest (faster), 4/8 the most (sturdier against interference). At 4/8 a packet is 1.6 times longer than at 4/5.\n\nExample at SF7 and 125 kHz: 4/5 gives about 5.5 kbit/s, 4/7 about 3.9 kbit/s, 4/8 about 3.4 kbit/s.\n\nTip: 4/7 is this network's standard; keep it the same everywhere.",
+      txPower:
+        "The transmit power in dBm, 0 to 28 (the Heltec V4 has an amplifier). +3 dB doubles the power; +6 dB roughly doubles the range over open ground.\n\nExample: 14 dBm is 25 mW, 17 dBm 50 mW, 20 dBm 100 mW, 27 dBm 500 mW. In Europe, 868.7–869.2 MHz allows 25 mW (14 dBm) including the antenna's gain.\n\nTip: the network's standard is 14 dBm. More power drains the battery faster and heats the board. Boards in a network do not need the same power.",
+      urns: "URNS is a Reticulum node right on the board, with its own path table and messenger. With it the board works on its own, without a phone or a computer: it receives and relays packets and keeps and sends messages.\n\nOff, the board is a plain RNode: a radio that an app or Reticulum on a computer drives. The node, messenger and stamp settings are then not available.\n\nExample: both a board on a roof serving as a repeater and a board in your pocket serving as a standalone messenger need URNS.\n\nThe board reads this at startup, so a change restarts it.",
+      transport:
+        "A Reticulum transport node relays other nodes' announces, path requests and packets, linking up nodes that cannot hear each other directly. Without Transport the board serves only itself.\n\nExample: two boards at opposite ends of a village cannot hear each other, but a board on the water tower hears both: that one needs Transport.\n\nTip: in this network Transport is on by default on every board. Be sure to keep it on for fixed boards placed high and not running on a battery. Turning Transport off also turns off answering probes. The board reads this at startup, so a change restarts it.",
+      probeDestination:
+        "The board answers probe packets: on a computer with Reticulum, rnprobe shows whether a packet reaches the board, through how many nodes, and how long the answer takes.\n\nIt works only together with Transport: without Transport such a node crashes, so the board and the site do not let you turn it on. The answers take a little airtime.\n\nTip: turn it on while you test the link to the board; otherwise it can be off. The board reads this at startup, so a change restarts it.",
+      linkMtuDiscovery:
+        "When a link is set up, Reticulum finds out how large a packet the whole path carries and uses the largest. That speeds up files and voice messages over fast hops such as WiFi or TCP. Over LoRa a packet is limited to 500 bytes anyway, so there it changes little.\n\nTip: keep it on. Turn it off only if links to some older nodes fail to come up. The board reads this at startup, so a change restarts it.",
+      remoteManagement:
+        "Lets the node be managed remotely over Reticulum: its status (/status, like rnstatus -R), paths (/path, like rnpath -R) and settings (/provision). The board answers only nodes on its allow-list. That list is empty by default and can be filled only over USB, so while it is empty this exposes nothing to anyone.\n\nTip: if you do not manage the board remotely, turn it off: the node then has fewer ways in. The board reads this at startup, so a change restarts it.",
+      discoverable:
+        "The board announces its radio interface to the network: its type and radio parameters (frequency, bandwidth, SF and CR). Nodes looking for interfaces find it and can connect with the same parameters. The first such announce goes out about a minute and a half after startup, then every 6 hours; before each one the board spends up to 3 minutes computing a stamp.\n\nExample: a public repeater that newcomers should find on their own.\n\nTip: in a private network turn it off so outsiders do not learn your radio's parameters.",
+      pinProtection:
+        "Encrypts the messenger's identity key on the board with a PIN or a passphrase. At every start the board asks for the PIN on its screen and does not start the node or the messenger until it is entered.\n\nExample: a board you carry and might lose: without the PIN, its key, and with it your address on the network, is not easy to get out of its memory.\n\nTip: do not turn it on for a repeater that runs unattended: after a restart or a power cut it does not come back until someone enters the PIN on site.",
+      messengerName:
+        'The name others see for the board in the messenger: they get it in the board\'s announce and see it in their contacts. Up to 140 bytes: a Latin letter takes 1 byte, a Cyrillic one 2, an emoji 4.\n\nExample: "North repeater", "Sam\'s radio", "Cabin base".\n\nTip: a short name goes out faster and fits on screens. Do not put anything in it you would not show everyone around: anyone in range hears the announce.',
+      announceAtStart:
+        "Soon after it starts, the board announces itself once. Others learn its name and address right away and can write to it without waiting for the next announce.\n\nTip: keep it on. Turn it off if the board restarts often (on a poor power supply, say) and floods the air with announces.",
+      announceInterval:
+        "How often the board repeats its announce. From it, other nodes learn the board's name, address and the path to it. When a path goes stale, messages do not get through until a new announce arrives or someone asks for the path.\n\nOne announce at SF7 takes about 0.5 s of airtime. In Europe, 868.7–869.2 MHz allows 3.6 s an hour, and announcing every 20 minutes already uses 1.5 s of it.\n\nExample: every 20 minutes for a board you carry; every 1–3 hours for a fixed one; \"Off\": the board does not announce itself and is found by path requests.\n\nTip: the network's standard is every 20 minutes.",
+      messageRetries:
+        "How many more times the board tries to deliver a message directly when the recipient has not confirmed it. After the last failed try, the message is marked as not delivered, or goes through a propagation node if that is turned on below.\n\nExample: 3 retries 10 s apart: up to 4 tries in about 30 s.\n\nTip: 3–5. More retries get a message through a poor link more often, but waste more airtime when the recipient is not around.",
+      messageRetryDelay:
+        "How many seconds the board waits for a confirmation before it tries again. A LoRa packet and its answer take seconds, longer still through a chain of repeaters.\n\nTip: 10–20 s for LoRa (the standard is 10 s). Too short, and a retry goes out while the confirmation is still on its way, so the message is sent twice. Not used without retries.",
+      propagateOnFail:
+        "When direct delivery fails and the retries run out, the board sends the message to a propagation node. It keeps messages until the recipient collects them; the recipient sees the message at their next sync with that node.\n\nIt works only once an active propagation node is chosen on the board: board menu → Bookmarks → the node → Set Active. Without one this does nothing.\n\nExample: your contact switched their phone off for the night and picked up your messages from the node in the morning.\n\nTip: turn it on if your network has a propagation node.",
+      syncInterval:
+        'How often the board asks the active propagation node for messages waiting for it, and collects them. This is for messages sent to you while the board was out of range.\n\nEach sync is a request and an answer over the radio, even when nothing is waiting.\n\nExample: every hour for a board often out of range; "Off" if there is no propagation node or the board is always in range.\n\nTip: with no active node chosen (Bookmarks → Set Active), leave it off.',
+      syncLimit:
+        "How many messages the board collects from the propagation node per sync; the rest come next time. 0 collects them all at once.\n\nOver LoRa a long download holds the air for a long time and gets in everyone's way. Eight 200-byte messages, for example, take several seconds of airtime at SF7.\n\nTip: 5–10 for LoRa.",
+      requiredStampCost:
+        "How much work a sender must do for the board to accept their message (an LXMF stamp). The board puts this number in its announce, and programs that support stamps compute one of that cost by themselves. Each step doubles the work: on average it takes 2 to the power of the cost tries, so about 256 at 8, about 65 thousand at 16 and about a million at 20.\n\nExample: at 8 a phone computes the stamp instantly, while mass spam becomes expensive. At 20 and above, weak devices such as other boards may take minutes.\n\nTip: 0 (none) in your own small network; 8–12 if spam shows up. Programs without stamp support cannot write to the board when this is above 0.",
+      presets:
+        "Short ready-made messages you pick on the board itself when writing, instead of typing. One per line, up to 5, each up to 31 bytes: a Latin letter takes 1 byte, a Cyrillic one 2.\n\nExample:\nOn my way\nAll good\nCall me\nWaiting here\nSOS\n\nTip: put the ones you need most first; they are quicker to pick.",
+      gnss: "The satellite positioning receiver (GNSS). It gives coordinates for the status card and the exact time for the board's clock. A running receiver noticeably drains the battery.\n\nThe first position fix under open sky takes from 30 seconds to a few minutes; indoors the satellites are often not found at all.\n\nTip: turn it on if you need coordinates or a clock without the internet. For a board kept indoors, turn it off.",
+      gnssInterval:
+        'How often the receiver takes a position fix. Between fixes it sleeps; woken soon after the last fix, it usually finds the satellites within seconds.\n\nExample: "Continuous" for a moving board when the exact position matters; every 5–15 minutes for a walk; every hour for a fixed board that only needs the time.\n\nTip: the less often, the longer the battery lasts.',
+      utcOffset:
+        "The time zone of the clock on the board's screen. The clock itself runs on UTC (set from the satellites or NTP); the zone only shifts the time shown. The board knows nothing of daylight saving time: change the zone by hand.\n\nExample: London is UTC+00:00 in winter and UTC+01:00 in summer, Moscow UTC+03:00, New York UTC-05:00 in winter.\n\nTip: the \"Same as this computer\" button fills in the computer's zone.",
+      ntpAtBoot:
+        'At startup the board sets its clock from a time server (NTP) over WiFi. It needs the "Join a network" mode and a network with internet access; with a static address, the right gateway and DNS too.\n\nTip: turn it on if the board has WiFi with internet access but no GNSS. With WiFi off this does nothing.',
+      setClock:
+        'Set the board\'s clock right now, without waiting for a restart. "From NTP" goes over WiFi with internet access and waits up to 5 seconds for the server. "From satellites" uses GNSS time and needs a position fix.\n\nThe right time matters for message timestamps and for the clock on the screen.\n\nIf it fails, the site says why: no network, the server did not answer, GNSS is off, or no satellites found yet.',
+      stampEnforce:
+        'A stamp is proof of work: getting one takes on average 2 to the power of its cost hash computations, while checking it is instant. This is how Reticulum, from version 1.6, protects the network from floods of announces and path requests.\n\nWith this on, the board drops announces with no stamp or one weaker than "Required of others\' announces", and ignores path requests with no stamp. Nodes on Reticulum older than 1.6 and programs without stamp support are not seen through such a board.\n\nTip: turn it on if every device in your network supports stamps (Ratspeak does). If some nodes vanish, turn it off and check again.',
+      stampDestinations:
+        "The board computes a stamp for its addresses and attaches it to its announces, so nodes that require stamps let them through as well. Each address's stamp is computed once and kept on the board.\n\nTip: keep it on, or the board is not seen through nodes that require stamps.",
+      stampPathRequests:
+        'The board attaches a stamp to its path requests, sent when it looks for the way to an address. "Own path request stamp" sets the cost; each request gets a fresh stamp, which takes the board a couple of seconds.\n\nTip: keep it on, or nodes that require stamps do not answer its requests.',
+      stampAutoMine:
+        "When the board gets a new address (at the node's first start, for example), it starts computing that address's announce stamp by itself. At cost 25 that is about 33 million hashes on average: up to an hour of full processor load. The stamp is then kept and never needs computing again.\n\nOff, no stamp is computed by itself, and until there is one, nodes that require stamps do not accept the board's announces. You can compute it by hand in the board's menu (Mine now).\n\nTip: keep it on.",
+      stampDestinationValue:
+        "The cost of the stamp the board computes for its own announces. For its announces to pass through a node, this must be at least what that node requires of others' announces.\n\nEach step doubles the work: at 25, about 33 million hashes (up to an hour on the board); at 23.5, roughly three times faster.\n\nTip: 25 is Reticulum's default. Keep it unless your network agreed on another.",
+      stampDestinationCost:
+        "The lowest stamp cost the board accepts in others' announces while stamps are required. Set it above other nodes' \"own announce stamp\" and the board stops seeing them.\n\nTip: 23.5 is Reticulum's default: 1.5 below the standard own stamp (25), so small differences do not get in the way.",
+      stampPathRequestValue:
+        "The cost of the stamp the board attaches to its path requests. It must be at least what the network's nodes require. At 15.8 that is about 57 thousand hashes, a couple of seconds on the board.\n\nTip: 15.8 is Reticulum's default.",
+      stampPathRequestCost:
+        "The lowest stamp cost the board accepts in others' path requests; weaker ones are dropped while stamps are required.\n\nTip: 15.8 is Reticulum's default. Do not set it above other nodes' \"own path request stamp\".",
+      stampLinkRequestCost:
+        "The stamp the board requires in requests for a link to its own addresses, such as its messenger. The board puts this number in its announce, and the sender computes the stamp before linking. At 12.5 that is about 6 thousand hashes, a fraction of a second even on the board.\n\nTip: 12.5 is Reticulum's default; 0 requires none.",
     },
     problems: {
       brightness: "Brightness must be 0-255.",
@@ -439,6 +692,27 @@ export const en = {
       messengerNameMissing: "Enter a name.",
       messengerNameLong: "At most 140 bytes.",
       messengerNameChars: "No line breaks or control characters.",
+      wifiIp: "An address like 192.168.1.20.",
+      wifiNetmask: "A netmask like 255.255.255.0.",
+      wifiGateway: "An address like 192.168.1.1.",
+      wifiDns: "An address like 1.1.1.1.",
+      wifiStaticPair:
+        "Fill in both the IP address and the netmask, or leave both empty.",
+      probeNeedsTransport: "Reachability probes work only with Transport.",
+      messageRetries: "Pick a number from the list.",
+      messageRetryDelay: "From 1 to 60 seconds.",
+      announceInterval: "Pick one from the list.",
+      syncInterval: "Pick one from the list.",
+      syncLimit: "From 0 to 254.",
+      requiredStampCost: "From 0 to 32 in steps of 0.05.",
+      stampDestinationValue: "From 0 to 40 in steps of 0.05.",
+      stampDestinationCost: "From 0 to 40 in steps of 0.05.",
+      stampPathRequestValue: "From 0 to 40 in steps of 0.05.",
+      stampPathRequestCost: "From 0 to 40 in steps of 0.05.",
+      stampLinkRequestCost: "From 0 to 40 in steps of 0.05.",
+      presetsTooMany: "At most 5 messages.",
+      presetsLong: "Each at most 31 bytes.",
+      presetsChars: "No control characters.",
     },
     names: {
       displayBrightness: "brightness",
@@ -456,6 +730,40 @@ export const en = {
       gnss: "GNSS",
       gnssInterval: "position fix interval",
       utcOffset: "time zone",
+      wifiIp: "IP address",
+      wifiNetmask: "netmask",
+      wifiGateway: "gateway",
+      wifiDns: "DNS server",
+      linkMtuDiscovery: "link MTU discovery",
+      remoteManagement: "remote management",
+      probeDestination: "reachability probes",
+      discoverable: "radio discovery announces",
+      pinProtection: "PIN protection",
+      stampAutoMine: "automatic stamps",
+      stampEnforce: "stamp requirement",
+      stampDestinations: "announce stamps",
+      stampPathRequests: "path request stamps",
+      stampDestinationValue: "own announce stamp",
+      stampDestinationCost: "announce requirement",
+      stampPathRequestValue: "own path request stamp",
+      stampPathRequestCost: "path request requirement",
+      stampLinkRequestCost: "link request requirement",
+      messageRetries: "delivery retries",
+      messageRetryDelay: "pause between retries",
+      announceAtStart: "announce at start",
+      announceInterval: "announce interval",
+      propagateOnFail: "propagation fallback",
+      syncInterval: "fetch interval",
+      syncLimit: "fetch limit",
+      requiredStampCost: "incoming message stamp",
+      presets: "preset messages",
+      ntpAtBoot: "NTP at start",
+      btLegacyPairing: "legacy pairing",
+      btJustWorks: "pairing without a PIN",
+      btAutoStart: "Bluetooth at start",
+      btBatteryService: "battery level over Bluetooth",
+      radioAutoStart: "radio at start",
+      wardrive: "wardrive responder",
     },
   },
   log: {

@@ -32,6 +32,11 @@ export const CMD_WIFI_SSID = 0x6b;
 export const CMD_WIFI_PSK = 0x6c;
 export const CMD_CFG_READ = 0x6d;
 export const CMD_WIFI_CHN = 0x6e;
+/** The static IPv4 address, netmask, gateway and DNS server: 4 bytes each. */
+export const CMD_WIFI_IP = 0x84;
+export const CMD_WIFI_NM = 0x85;
+export const CMD_WIFI_GW = 0x8c;
+export const CMD_WIFI_DNS = 0x8d;
 export const CMD_BT_UNPAIR = 0x70;
 /**
  * Our firmware fork only: answers with its build as ASCII, e.g.
@@ -47,6 +52,9 @@ export const CMD_FORK_VERSION = 0xef;
 export const CMD_FORK_SETTINGS = 0xee;
 export const FORK_SETTINGS_READ = 0x00;
 export const FORK_SETTINGS_WRITE = 0x01;
+/** Run a menu action, and read what the menu only shows. */
+export const FORK_SETTINGS_ACTION = 0x02;
+export const FORK_SETTINGS_STATUS = 0x03;
 
 export const DETECT_REQ = 0x73;
 export const DETECT_RESP = 0x46;
