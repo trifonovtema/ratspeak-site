@@ -6,10 +6,12 @@ import {
   CMD_DISP_BLNK,
   CMD_DISP_INT,
   CMD_DISP_ROT,
+  CMD_FORK_SETTINGS,
   CMD_WIFI_CHN,
   CMD_WIFI_MODE,
   CMD_WIFI_PSK,
   CMD_WIFI_SSID,
+  FORK_SETTINGS_WRITE,
 } from "./protocol.ts";
 
 /*
@@ -106,7 +108,105 @@ export interface BoardSettings {
   wifiSsid: string;
   /** Only whether one is stored: the site never shows it. */
   wifiPasswordSet: boolean;
+  /*
+   * The settings that only the board's menu sets on older firmware: read
+   * and changed with CMD_FORK_SETTINGS (rnode-urns ForkSettings.h). null:
+   * the board does not report it (firmware without the command, a board
+   * without GNSS, or the name while URNS is off).
+   */
+  /** The onboard Reticulum node. */
+  urns: boolean | null;
+  /** URNS forwards others' traffic (Transport mode). */
+  transport: boolean | null;
+  gnss: boolean | null;
+  /** Seconds between GNSS fixes, one of GNSS_INTERVALS; 0 is continuous. */
+  gnssInterval: number | null;
+  /** The clock's UTC offset in quarter-hours, UTC_OFFSET_MIN to UTC_OFFSET_MAX. */
+  utcOffset: number | null;
+  /** The name the board's Messenger announces; it lives on the URNS partition. */
+  messengerName: string | null;
 }
+
+/** The menu-only settings, in the order the form shows them. */
+export const FORK_SETTING_KEYS = [
+  "urns",
+  "transport",
+  "messengerName",
+  "gnss",
+  "gnssInterval",
+  "utcOffset",
+] as const satisfies ReadonlyArray<keyof BoardSettings>;
+export type ForkSettings = Pick<
+  BoardSettings,
+  (typeof FORK_SETTING_KEYS)[number]
+>;
+
+/** ForkSettings.h's keys. */
+const FS_KEY = {
+  urns: 0x01,
+  transport: 0x02,
+  gnss: 0x03,
+  gnssInterval: 0x04,
+  utcOffset: 0x06,
+  messengerName: 0x07,
+} as const;
+
+/** The Heltec V4's GNSS update intervals in seconds (GNSS.h presets). */
+export const GNSS_INTERVALS = [0, 60, 300, 900, 3600] as const;
+/** UTC-12:00 and UTC+14:00 in quarter-hours (Utilities.h TZ_OFFSET_QH_*). */
+export const UTC_OFFSET_MIN = -48;
+export const UTC_OFFSET_MAX = 56;
+/** The Messenger name: what the board's menu takes (MSNGR_TEXT_ENTRY_MAX_LEN). */
+export const MESSENGER_NAME_MAX = 140;
+
+/** "UTC+05:30" for 22 quarter-hours. */
+export const formatUtcOffset = (quarterHours: number): string => {
+  const minutes = Math.abs(quarterHours) * 15;
+  const hours = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const rest = String(minutes % 60).padStart(2, "0");
+  return `UTC${quarterHours < 0 ? "−" : "+"}${hours}:${rest}`;
+};
+
+export const NO_FORK_SETTINGS: ForkSettings = {
+  urns: null,
+  transport: null,
+  messengerName: null,
+  gnss: null,
+  gnssInterval: null,
+  utcOffset: null,
+};
+
+/**
+ * A CMD_FORK_SETTINGS READ reply: [0x00, version, then key, length, value
+ * for each setting the board has]. Unknown keys are skipped; null for
+ * anything that is not such a reply.
+ */
+export const parseForkSettings = (payload: Uint8Array): ForkSettings | null => {
+  if (payload.length < 2 || payload[0] !== 0x00) return null;
+  const read: ForkSettings = { ...NO_FORK_SETTINGS };
+  let at = 2;
+  while (at + 2 <= payload.length) {
+    const key = payload[at];
+    const length = payload[at + 1];
+    const value = payload.subarray(at + 2, at + 2 + length);
+    if (value.length < length) return null;
+    at += 2 + length;
+    if (key === FS_KEY.urns && length === 1) read.urns = value[0] === 1;
+    else if (key === FS_KEY.transport && length === 1)
+      read.transport = value[0] === 1;
+    else if (key === FS_KEY.gnss && length === 1) read.gnss = value[0] === 1;
+    else if (key === FS_KEY.gnssInterval && length === 4)
+      read.gnssInterval = readUint32(value);
+    else if (key === FS_KEY.utcOffset && length === 1)
+      read.utcOffset = (value[0] << 24) >> 24;
+    else if (key === FS_KEY.messengerName && length > 0)
+      read.messengerName = text.decode(value);
+  }
+  return read;
+};
+
+const readUint32 = (bytes: Uint8Array) =>
+  ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
 
 /** What the form sends: the settings, with a new password or null to keep it. */
 export type BoardSettingsChange = Omit<BoardSettings, "wifiPasswordSet"> & {
@@ -135,6 +235,7 @@ const readText = (bytes: Uint8Array, start: number): string => {
 export const parseBoardSettings = (
   rom: Uint8Array,
   config: Uint8Array,
+  fork: ForkSettings | null = null,
 ): BoardSettings | null => {
   if (rom.length < SETTINGS_ROM_MIN || config.length < SETTINGS_CONFIG_MIN)
     return null;
@@ -158,6 +259,7 @@ export const parseBoardSettings = (
         : DEFAULT_WIFI_CHANNEL,
     wifiSsid: readText(config, ADDR_CONF_SSID),
     wifiPasswordSet: psk !== 0x00 && psk !== 0xff,
+    ...(fork ?? NO_FORK_SETTINGS),
   };
 };
 
@@ -169,7 +271,16 @@ export type BoardSettingsProblem =
   | "wifiSsidLong"
   | "wifiSsidMissing"
   | "wifiPasswordShort"
-  | "wifiPasswordLong";
+  | "wifiPasswordLong"
+  | "gnssInterval"
+  | "utcOffset"
+  | "messengerNameMissing"
+  | "messengerNameLong"
+  | "messengerNameChars";
+
+/** Control characters and line breaks: the board takes printable text only. */
+const hasControlCharacter = (value: string) =>
+  [...value].some((char) => char.charCodeAt(0) < 0x20 || char === "\u007f");
 
 const byteLength = (value: string) => encoder.encode(value).length;
 
@@ -207,7 +318,68 @@ export const boardSettingsProblems = (
     if (byteLength(change.wifiPassword) > WIFI_TEXT_MAX)
       problems.push("wifiPasswordLong");
   }
+  if (
+    change.gnssInterval !== null &&
+    !(GNSS_INTERVALS as readonly number[]).includes(change.gnssInterval)
+  )
+    problems.push("gnssInterval");
+  if (
+    change.utcOffset !== null &&
+    !(
+      Number.isInteger(change.utcOffset) &&
+      change.utcOffset >= UTC_OFFSET_MIN &&
+      change.utcOffset <= UTC_OFFSET_MAX
+    )
+  )
+    problems.push("utcOffset");
+  if (change.messengerName !== null) {
+    if (change.messengerName.trim().length === 0)
+      problems.push("messengerNameMissing");
+    if (byteLength(change.messengerName) > MESSENGER_NAME_MAX)
+      problems.push("messengerNameLong");
+    if (hasControlCharacter(change.messengerName))
+      problems.push("messengerNameChars");
+  }
   return problems;
+};
+
+/**
+ * The CMD_FORK_SETTINGS WRITE payload for the menu-only settings that
+ * differ (both known), or null when none does.
+ */
+const forkSettingsWrite = (
+  current: BoardSettings,
+  change: BoardSettingsChange,
+): Uint8Array | null => {
+  const out: number[] = [FORK_SETTINGS_WRITE];
+  const differs = <K extends keyof ForkSettings>(key: K) =>
+    change[key] !== null &&
+    current[key] !== null &&
+    change[key] !== current[key];
+  const flag = (key: "urns" | "transport" | "gnss") => {
+    if (differs(key)) out.push(FS_KEY[key], 1, change[key] ? 1 : 0);
+  };
+  flag("urns");
+  flag("transport");
+  flag("gnss");
+  if (differs("gnssInterval")) {
+    const seconds = change.gnssInterval ?? 0;
+    out.push(
+      FS_KEY.gnssInterval,
+      4,
+      (seconds >>> 24) & 0xff,
+      (seconds >>> 16) & 0xff,
+      (seconds >>> 8) & 0xff,
+      seconds & 0xff,
+    );
+  }
+  if (differs("utcOffset"))
+    out.push(FS_KEY.utcOffset, 1, (change.utcOffset ?? 0) & 0xff);
+  if (differs("messengerName")) {
+    const name = encoder.encode(change.messengerName ?? "");
+    out.push(FS_KEY.messengerName, name.length, ...name);
+  }
+  return out.length > 1 ? new Uint8Array(out) : null;
 };
 
 export type SettingFrame = [command: number, payload: Uint8Array];
@@ -220,7 +392,8 @@ export interface BoardSettingsPlan {
    * (drot_conf_save() on a new rotation, dia_conf_save() always): one at a
    * time, with a reconnect after each. A first rotation of 0 is the
    * exception: drot_conf_save() counts a never-set rotation as 0 and does
-   * not restart, so the site restarts the board itself.
+   * not restart, so the site restarts the board itself. So does a
+   * CMD_FORK_SETTINGS write that turns URNS or Transport on or off.
    */
   restarting: SettingFrame[];
 }
@@ -245,6 +418,13 @@ export const planBoardSettings = (
   const live: SettingFrame[] = [];
   const restarting: SettingFrame[] = [];
   const one = (value: number) => new Uint8Array([value]);
+  // The menu-only settings go in one frame; it restarts the board when URNS
+  // or Transport changes (ForkSettings.h), as the menu's Save & Exit does.
+  const fork = forkSettingsWrite(current, change);
+  const forkRestarts =
+    (change.urns !== null && change.urns !== current.urns) ||
+    (change.transport !== null && change.transport !== current.transport);
+  if (fork && !forkRestarts) live.push([CMD_FORK_SETTINGS, fork]);
   if (change.displayBrightness !== current.displayBrightness)
     live.push([CMD_DISP_INT, one(change.displayBrightness)]);
   if (change.displayTimeout !== current.displayTimeout)
@@ -278,6 +458,7 @@ export const planBoardSettings = (
       CMD_DIS_IA,
       one(change.interferenceAvoidance ? 0x00 : 0x01),
     ]);
+  if (fork && forkRestarts) restarting.push([CMD_FORK_SETTINGS, fork]);
   return { live, restarting };
 };
 
@@ -304,6 +485,12 @@ export const changedSettings = (
     wifiChannel: pick("wifiChannel"),
     wifiSsid: pick("wifiSsid"),
     wifiPassword: change.wifiPassword,
+    urns: pick("urns"),
+    transport: pick("transport"),
+    messengerName: pick("messengerName"),
+    gnss: pick("gnss"),
+    gnssInterval: pick("gnssInterval"),
+    utcOffset: pick("utcOffset"),
   };
 };
 
@@ -313,11 +500,19 @@ export const expectedBoardSettings = (
   change: BoardSettingsChange,
 ): BoardSettings => {
   const { wifiPassword, ...rest } = change;
+  const keep = <K extends keyof ForkSettings>(key: K) =>
+    change[key] !== null && current[key] !== null ? change[key] : current[key];
   return {
     ...rest,
     displayRotation: change.displayRotation ?? current.displayRotation,
     wifiPasswordSet:
       wifiPassword === null ? current.wifiPasswordSet : wifiPassword.length > 0,
+    urns: keep("urns"),
+    transport: keep("transport"),
+    messengerName: keep("messengerName"),
+    gnss: keep("gnss"),
+    gnssInterval: keep("gnssInterval"),
+    utcOffset: keep("utcOffset"),
   };
 };
 
@@ -327,5 +522,13 @@ export const differingSettings = (
   actual: BoardSettings,
 ): Array<keyof BoardSettings> =>
   (Object.keys(wanted) as Array<keyof BoardSettings>).filter(
-    (key) => wanted[key] !== actual[key],
+    (key) =>
+      wanted[key] !== actual[key] &&
+      // The name lives on the URNS partition: with URNS off the board has
+      // none to show, and one never asked for (URNS was off) is whatever
+      // the board has.
+      !(
+        key === "messengerName" &&
+        (wanted.urns === false || wanted.messengerName === null)
+      ),
   );

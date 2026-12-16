@@ -69,7 +69,34 @@ export interface FakeBoardScenario {
   ignoresSettings?: boolean;
   /** No CMD_BT_PIN frame when pairing starts (the PIN only on the screen). */
   silentPin?: boolean;
+  /**
+   * The menu-only settings (CMD_FORK_SETTINGS, rnode-urns ForkSettings.h)
+   * at the start; false: firmware before 1.86-tema.2, silent to it.
+   * Default: URNS on, Transport off, GNSS on every 5 min, UTC+3.
+   */
+  forkSettings?: Partial<FakeForkSettings> | false;
 }
+
+export interface FakeForkSettings {
+  urns: boolean;
+  transport: boolean;
+  gnss: boolean;
+  gnssIntervalS: number;
+  /** Quarter-hours. */
+  utcOffset: number;
+  messengerName: string;
+}
+
+const DEFAULT_FORK_SETTINGS: FakeForkSettings = {
+  urns: true,
+  transport: false,
+  gnss: true,
+  gnssIntervalS: 300,
+  utcOffset: 12,
+  messengerName: "RNode 1A2B",
+};
+/** GNSS.h's presets on the Heltec V4. */
+const FAKE_GNSS_INTERVALS = [0, 60, 300, 900, 3600];
 
 const CMD = {
   FREQUENCY: 0x01,
@@ -84,6 +111,7 @@ const CMD = {
   PLATFORM: 0x48,
   FW_VERSION: 0x50,
   FORK_VERSION: 0xef,
+  FORK_SETTINGS: 0xee,
   LOG: 0x80,
   ROM_READ: 0x51,
   ROM_WRITE: 0x52,
@@ -251,6 +279,8 @@ export class FakeBoard {
   /** Our build of it, as the e2e release's manifest says. */
   readonly flashedForkVersion = "1.86-tema.2";
   forkVersion: string | null;
+  /** The menu-only settings; null: firmware without CMD_FORK_SETTINGS. */
+  forkSettings: FakeForkSettings | null;
   savedRadio: FakeRadio | null = null;
   /** How many times erase-flash ran. */
   erasedCount = 0;
@@ -290,6 +320,10 @@ export class FakeBoard {
       this.scenario.forkVersion === undefined
         ? "1.85-tema.1"
         : this.scenario.forkVersion;
+    this.forkSettings =
+      this.scenario.forkSettings === false || this.forkVersion === null
+        ? null
+        : { ...DEFAULT_FORK_SETTINGS, ...this.scenario.forkSettings };
     if (this.scenario.provisioned) this.provision();
     if (this.scenario.damagedDeviceInfo) {
       this.eeprom[ADDR_INFO_LOCK] = INFO_LOCK_BYTE;
@@ -373,6 +407,94 @@ export class FakeBoard {
     this.savedRadio = null;
   }
 
+  defaultForkSettings(): FakeForkSettings {
+    return { ...DEFAULT_FORK_SETTINGS };
+  }
+
+  /** ForkSettings.h: READ answers with TLVs, WRITE checks all, then saves. */
+  private handleForkSettings(payload: Uint8Array) {
+    const fork = this.forkSettings;
+    if (!fork) return;
+    const u32 = (v: number) => [
+      v >>> 24,
+      (v >>> 16) & 0xff,
+      (v >>> 8) & 0xff,
+      v & 0xff,
+    ];
+    if (payload[0] === 0x00) {
+      const out = [0x00, 0x01];
+      out.push(0x01, 1, fork.urns ? 1 : 0, 0x02, 1, fork.transport ? 1 : 0);
+      out.push(0x03, 1, fork.gnss ? 1 : 0, 0x04, 4, ...u32(fork.gnssIntervalS));
+      out.push(
+        0x05,
+        4 * FAKE_GNSS_INTERVALS.length,
+        ...FAKE_GNSS_INTERVALS.flatMap(u32),
+      );
+      out.push(0x06, 1, fork.utcOffset & 0xff);
+      if (fork.urns) {
+        const name = new TextEncoder().encode(fork.messengerName);
+        out.push(0x07, name.length, ...name);
+      }
+      this.reply(CMD.FORK_SETTINGS, out);
+      return;
+    }
+    if (payload[0] !== 0x01) return;
+    const answer = (status: number, detail: number) =>
+      this.reply(CMD.FORK_SETTINGS, [0x01, status, detail]);
+    const items: Array<[number, Uint8Array]> = [];
+    for (let at = 1; at < payload.length; ) {
+      if (at + 2 > payload.length || at + 2 + payload[at + 1] > payload.length)
+        return answer(0x04, 0);
+      items.push([
+        payload[at],
+        payload.subarray(at + 2, at + 2 + payload[at + 1]),
+      ]);
+      at += 2 + payload[at + 1];
+    }
+    const flag = (v: Uint8Array) => v.length === 1 && v[0] <= 1;
+    for (const [key, v] of items) {
+      const ok =
+        key === 0x01 || key === 0x02 || key === 0x03
+          ? flag(v)
+          : key === 0x04
+            ? v.length === 4 && FAKE_GNSS_INTERVALS.includes(readUint32BE(v))
+            : key === 0x06
+              ? v.length === 1 &&
+                (v[0] << 24) >> 24 >= -48 &&
+                (v[0] << 24) >> 24 <= 56
+              : key === 0x07
+                ? fork.urns &&
+                  v.length >= 1 &&
+                  v.length <= 140 &&
+                  v.every((b) => b >= 0x20 && b !== 0x7f)
+                : false;
+      if (!ok)
+        return answer(
+          key === 0x07 && !fork.urns
+            ? 0x03
+            : key > 0x07 || key === 0x05
+              ? 0x02
+              : 0x01,
+          key,
+        );
+    }
+    let restart = false;
+    for (const [key, v] of items) {
+      if (key === 0x01) {
+        restart ||= fork.urns !== (v[0] === 1);
+        fork.urns = v[0] === 1;
+      } else if (key === 0x02) {
+        restart ||= fork.transport !== (v[0] === 1);
+        fork.transport = v[0] === 1;
+      } else if (key === 0x03) fork.gnss = v[0] === 1;
+      else if (key === 0x04) fork.gnssIntervalS = readUint32BE(v);
+      else if (key === 0x06) fork.utcOffset = (v[0] << 24) >> 24;
+      else if (key === 0x07) fork.messengerName = new TextDecoder().decode(v);
+    }
+    answer(0x00, restart ? 1 : 0);
+    if (restart) setTimeout(() => this.restart(), 20);
+  }
+
   receive(chunk: Uint8Array) {
     for (const frame of this.decoder.feed(chunk)) {
       this.received.push(frame);
@@ -417,6 +539,9 @@ export class FakeBoard {
             new TextEncoder().encode(this.forkVersion),
           );
         }
+        break;
+      case CMD.FORK_SETTINGS:
+        this.handleForkSettings(payload);
         break;
       case CMD.LEAVE:
         if (first === 0xff) this.hostLinked = false;

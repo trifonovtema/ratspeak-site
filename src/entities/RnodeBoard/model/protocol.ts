@@ -39,6 +39,14 @@ export const CMD_BT_UNPAIR = 0x70;
  * CMD_FORK_VERSION"). Upstream firmware stays silent.
  */
 export const CMD_FORK_VERSION = 0xef;
+/**
+ * Our firmware fork only, from 1.86-tema.2: reads and
+ * changes the settings otherwise only the board's menu sets (rnode-urns
+ * RNode_Firmware/ForkSettings.h). Older firmware stays silent.
+ */
+export const CMD_FORK_SETTINGS = 0xee;
+export const FORK_SETTINGS_READ = 0x00;
+export const FORK_SETTINGS_WRITE = 0x01;
 
 export const DETECT_REQ = 0x73;
 export const DETECT_RESP = 0x46;

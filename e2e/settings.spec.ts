@@ -75,6 +75,59 @@ test("reads the board's settings and saves the changed ones", async ({
   await expect(form.getByLabel("Password", { exact: true })).toHaveValue("");
 });
 
+test("changes the node, GNSS, the time zone and the messenger name", async ({
+  page,
+}) => {
+  await useBoard(page);
+  await page.goto("/flash");
+  await connectBoard(page);
+  const panel = page.getByTestId("board-settings");
+  await panel.getByRole("button", { name: "Read settings" }).click();
+  const form = page.getByTestId("board-settings-form");
+  await expect(form.getByLabel("Name in the messenger")).toHaveValue(
+    "RNode 1A2B",
+  );
+  await form.getByLabel("Name in the messenger").fill("");
+  await expect(form.getByText("Enter a name.")).toBeVisible();
+  await form.getByLabel("Name in the messenger").fill("Base camp");
+  await form.getByLabel("Time zone").selectOption("UTC+05:30");
+  await form.getByLabel("Position fix").selectOption("every 1 h");
+  await form.getByLabel(/^Transport/).check();
+  await expect(form).toContainText("The board restarts while saving");
+  await form.getByRole("button", { name: "Save settings" }).click();
+
+  await expect(page.getByTestId("settings-saved")).toBeVisible();
+  const onBoard = await page.evaluate(() => ({
+    fork: window.__RATSPEAK_FAKE_BOARD_INSTANCE__?.forkSettings,
+    boots: window.__RATSPEAK_FAKE_BOARD_INSTANCE__?.bootCount,
+  }));
+  expect(onBoard).toEqual({
+    fork: {
+      urns: true,
+      transport: true,
+      gnss: true,
+      gnssIntervalS: 3600,
+      utcOffset: 22,
+      messengerName: "Base camp",
+    },
+    boots: 1,
+  });
+});
+
+test("leaves the menu-only settings to the menu on older firmware", async ({
+  page,
+}) => {
+  await useBoard(page, { forkSettings: false });
+  await page.goto("/flash");
+  await connectBoard(page);
+  const panel = page.getByTestId("board-settings");
+  await panel.getByRole("button", { name: "Read settings" }).click();
+  const form = page.getByTestId("board-settings-form");
+  await expect(form.getByLabel("Bluetooth on")).toBeVisible();
+  await expect(form.getByText("older than 1.86-tema.2")).toHaveCount(2);
+  await expect(form.getByLabel("Name in the messenger")).toHaveCount(0);
+});
+
 test("pairs over Bluetooth and forgets the phones", async ({ page }) => {
   await useBoard(page);
   await page.goto("/flash");

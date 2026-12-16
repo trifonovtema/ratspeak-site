@@ -15,9 +15,11 @@ It does three things:
   settings from the board's EEPROM dumps (`ROM_READ`, `CFG_READ`) and
   saves the changed ones with the firmware's setting commands, reading
   them back to check; it also starts Bluetooth pairing, forgets paired
-  phones and saves custom LoRa radio values. What the site cannot set yet
-  (URNS, Transport, the messenger name, GNSS, the time zone) stays in the
-  board's menu.
+  phones and saves custom LoRa radio values. URNS, Transport, the
+  messenger name, GNSS and the time zone go through our firmware's
+  `CMD_FORK_SETTINGS` (0xEE, from 1.86-tema.2; rnode-urns
+  `ratspeak/README.md`); on older firmware they stay in the board's menu
+  and the form says so.
 - **Download the apps**: the Android APK and the macOS app, served by the
   site itself with a GitHub Release mirror, with install help; iPhone is
   explained (TestFlight later).

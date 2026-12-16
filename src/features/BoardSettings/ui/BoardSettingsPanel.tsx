@@ -36,6 +36,7 @@ import {
   type SettingsState,
 } from "../model/useBoardSettings.ts";
 import { Check, controlClass, Field } from "./fields.tsx";
+import { ForkSettingsCards } from "./ForkSettingsCards.tsx";
 
 const ERROR_KEYS = {
   "port-lost": "flash.errors.portLost",
@@ -138,7 +139,9 @@ const SettingsForm = ({
   const restarts =
     (change.displayRotation !== null &&
       change.displayRotation !== settings.displayRotation) ||
-    change.interferenceAvoidance !== settings.interferenceAvoidance;
+    change.interferenceAvoidance !== settings.interferenceAvoidance ||
+    change.urns !== settings.urns ||
+    change.transport !== settings.transport;
   const passwordAfter =
     change.wifiPassword === null
       ? wifiPasswordSet
@@ -447,6 +450,14 @@ const SettingsForm = ({
             />
           </CardContent>
         </Card>
+
+        <ForkSettingsCards
+          settings={settings}
+          form={form}
+          disabled={disabled}
+          problems={problems}
+          set={set}
+        />
       </div>
 
       <div className="flex flex-col gap-3">
@@ -760,12 +771,6 @@ export const BoardSettingsPanel = () => {
           onSave={(wanted) => void saveRadio(wanted)}
         />
       )}
-
-      <Alert>
-        <AlertDescription>
-          <p>{t("boardSettings.menuOnly")}</p>
-        </AlertDescription>
-      </Alert>
     </section>
   );
 };

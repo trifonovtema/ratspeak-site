@@ -88,6 +88,8 @@ export const createFakeImageWriter = (board: FakeBoard): ImageWriter => ({
         board.hasFirmware = true;
         board.firmwareVersion = board.flashedVersion;
         board.forkVersion = board.flashedForkVersion;
+        // 1.86-tema.2 has CMD_FORK_SETTINGS; what the menu stored stays.
+        board.forkSettings ??= board.defaultForkSettings();
       }
     }
     say("Leaving...\n");

@@ -323,19 +323,45 @@ export const en = {
   },
   boardSettings: {
     title: "Board settings",
-    lead: "What the board's own menu sets, without pressing its button: the screen, Bluetooth, WiFi and the radio. Read the settings from the board, change what you need and save. Disconnect the Ratspeak app from the board first.",
+    lead: "What the board's own menu sets, without pressing its button: the screen, Bluetooth, WiFi, the radio, the Reticulum node, GNSS and the time zone. Read the settings from the board, change what you need and save. Disconnect the Ratspeak app from the board first.",
     read: "Read settings",
     readAgain: "Read again",
     readHint: "The site shows the board's settings once it has read them.",
     save: "Save settings",
     saveRestarts:
-      "The board restarts while saving (the screen rotation or interference avoidance changed). The site reconnects to it on its own.",
+      "The board restarts while saving (the screen rotation, interference avoidance, the node or Transport changed). The site reconnects to it on its own.",
     saved: "Saved. The board answered with the new settings.",
     notKept:
       "The board did not keep: {{names}}. Read the settings again and try once more; if it repeats, the firmware may be too old for it.",
     restartHint: "Changing this restarts the board.",
-    menuOnly:
-      "URNS, Transport, the messenger name, GNSS and the time zone are still set only in the board's menu: the site cannot change them yet.",
+    needsNewerFirmware:
+      "The board's firmware is older than 1.86-tema.2: these are set only in the board's menu. Update the firmware above to change them here.",
+    node: {
+      title: "Reticulum node",
+      text: "The board can run its own Reticulum node (URNS) with a messenger, and work without a phone.",
+      urns: "Node on the board (URNS)",
+      transport: "Transport: pass on others' traffic",
+      transportHint:
+        "The board relays packets and paths for the network around it, like a Reticulum transport node.",
+      name: "Name in the messenger",
+      nameHint: "What other people see when the board announces itself.",
+      nameNeedsUrns:
+        "The name in the messenger can be changed while the node on the board is on.",
+    },
+    gnss: {
+      title: "GNSS and time",
+      text: "Satellite positioning and the clock on the board's screen.",
+      enabled: "GNSS on",
+      interval: "Position fix",
+      intervalHint:
+        "Less often saves the battery: the receiver sleeps in between.",
+      continuous: "Continuous",
+      hours: "every {{value}} h",
+      utcOffset: "Time zone",
+      utcOffsetHint:
+        "The board takes the time from GNSS and shows it in this zone.",
+      useComputer: "As on this computer ({{value}})",
+    },
     display: {
       title: "Screen",
       brightness: "Brightness: {{value}}%",
@@ -408,6 +434,11 @@ export const en = {
       wifiPasswordLong: "At most 32 bytes.",
       frequency: "A frequency between 137 and 3000 MHz.",
       power: "From {{min}} to {{max}} dBm.",
+      gnssInterval: "Pick an interval from the list.",
+      utcOffset: "Pick a time zone from the list.",
+      messengerNameMissing: "Enter a name.",
+      messengerNameLong: "At most 140 bytes.",
+      messengerNameChars: "No line breaks or control characters.",
     },
     names: {
       displayBrightness: "brightness",
@@ -419,6 +450,12 @@ export const en = {
       wifiChannel: "WiFi channel",
       wifiSsid: "network name",
       wifiPasswordSet: "WiFi password",
+      urns: "the node (URNS)",
+      transport: "Transport",
+      messengerName: "name in the messenger",
+      gnss: "GNSS",
+      gnssInterval: "position fix interval",
+      utcOffset: "time zone",
     },
   },
   log: {

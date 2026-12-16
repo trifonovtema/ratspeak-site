@@ -53,7 +53,7 @@ const sameStamp = (a: SettingsStamp | null, b: SettingsStamp | null) =>
 export const BOARD_SETTINGS_JOB = "board-settings";
 
 const ACTION_LINES: Record<SettingsAction, string> = {
-  read: "Board settings: read them (CMD_ROM_READ, CMD_CFG_READ)",
+  read: "Board settings: read them (CMD_ROM_READ, CMD_CFG_READ, CMD_FORK_SETTINGS)",
   save: "Board settings: save the changed ones, then read them back",
   radio:
     "Board settings: apply the radio settings (RADIO_STATE, CONF_SAVE, restart)",

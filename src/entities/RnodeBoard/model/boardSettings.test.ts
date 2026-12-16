@@ -17,6 +17,7 @@ import {
   boardSettingsProblems,
   changedSettings,
   displayTimeoutSeconds,
+  NO_FORK_SETTINGS,
   parseBoardSettings,
   planBoardSettings,
   type BoardSettings,
@@ -66,6 +67,12 @@ const asChange = (
   wifiChannel: settings.wifiChannel,
   wifiSsid: settings.wifiSsid,
   wifiPassword: null,
+  urns: settings.urns,
+  transport: settings.transport,
+  messengerName: settings.messengerName,
+  gnss: settings.gnss,
+  gnssInterval: settings.gnssInterval,
+  utcOffset: settings.utcOffset,
   ...changes,
 });
 
@@ -73,6 +80,7 @@ describe("parseBoardSettings", () => {
   it("reads an erased board as the firmware's defaults", () => {
     const { rom, config } = erased();
     expect(parseBoardSettings(rom, config)).toEqual({
+      ...NO_FORK_SETTINGS,
       displayBrightness: 255,
       // display_blanking_enabled starts false: no stored timeout, no blanking.
       displayTimeout: 0,
@@ -99,6 +107,7 @@ describe("parseBoardSettings", () => {
     config.set([...new TextEncoder().encode("Мой дом"), 0], 0x00);
     config.set([...new TextEncoder().encode("secret12"), 0], 0x21);
     expect(parseBoardSettings(rom, config)).toEqual({
+      ...NO_FORK_SETTINGS,
       displayBrightness: 128,
       displayTimeout: 245,
       displayRotation: 2,

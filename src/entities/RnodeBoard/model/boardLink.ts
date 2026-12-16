@@ -11,9 +11,11 @@ import {
 } from "./deviceInfo.ts";
 import {
   parseBoardSettings,
+  parseForkSettings,
   SETTINGS_CONFIG_MIN,
   SETTINGS_ROM_MIN,
   type BoardSettings,
+  type ForkSettings,
   type SettingFrame,
 } from "./boardSettings.ts";
 import {
@@ -29,6 +31,7 @@ import {
   CMD_CR,
   CMD_DETECT,
   CMD_FREQUENCY,
+  CMD_FORK_SETTINGS,
   CMD_FORK_VERSION,
   CMD_FW_VERSION,
   CMD_LEAVE,
@@ -51,6 +54,7 @@ import {
   QUERY_BYTE,
   RADIO_ON,
   RESET_BYTE,
+  FORK_SETTINGS_READ,
 } from "./protocol.ts";
 import {
   invalidRadioSettings,
@@ -419,7 +423,28 @@ export const readBoardSettings = async (
     options.timeoutMs,
   );
   if (!config) return null;
-  return parseBoardSettings(rom, config);
+  return parseBoardSettings(rom, config, await readForkSettings(link, options));
+};
+
+/**
+ * The settings only the board's menu sets on older firmware
+ * (CMD_FORK_SETTINGS READ, rnode-urns ForkSettings.h). Firmware before
+ * 1.86-tema.2 ignores the query: null after about a second, and the form
+ * shows those settings as unavailable.
+ */
+export const readForkSettings = async (
+  link: SerialLink,
+  options: LinkOptions = {},
+): Promise<ForkSettings | null> => {
+  const reply = await request(
+    link,
+    CMD_FORK_SETTINGS,
+    [FORK_SETTINGS_READ],
+    (frame) => parseForkSettings(frame.payload) !== null,
+    options,
+    1000,
+  );
+  return reply ? parseForkSettings(reply.payload) : null;
 };
 
 /**
